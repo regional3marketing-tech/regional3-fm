@@ -128,6 +128,13 @@
   .user-pill .meta b{display:block;color:var(--ink);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .user-pill .chev{width:16px;height:16px;color:var(--ink3)}
   @media (max-width:520px){ .user-pill .meta{display:none} }
+  .hdr-out{display:flex;align-items:center;gap:6px;border:1px solid #f3d2cd;background:#fff5f4;color:var(--bad);
+    border-radius:999px;padding:9px 14px;font-weight:700;font-size:14px;cursor:pointer;flex:none}
+  .hdr-out svg{width:18px;height:18px}
+  @media (max-width:520px){ .hdr-out span{display:none} .hdr-out{padding:9px 11px} }
+  .pr-card{max-width:560px;margin:0 auto 14px}
+  .pr-card h3{margin:0 0 12px;font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#8a9bb0}
+  .pr-card .inp input{padding-left:14px!important}
   .menu-pop{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.18);
     min-width:200px;padding:8px;z-index:45;text-align:left}
   .menu-pop button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:600}
@@ -312,7 +319,6 @@
       <button class="nv" data-v="actual" id="navActual"><span class="ic"><svg><use href="#ic-cam"/></svg></span>Isi Actual</button>
       <div class="sec-t">Akun</div>
       <button class="nv" data-v="akun"><span class="ic"><svg><use href="#ic-person"/></svg></span>Profil</button>
-      <button class="nv" id="navLogout" type="button"><span class="ic"><svg><use href="#ic-out"/></svg></span>Keluar</button>
     </nav>
     <div class="side-ft"><svg><use href="#ic-shield"/></svg>FM Regional 3 • © 2026</div>
   </aside>
@@ -326,6 +332,7 @@
       <span class="meta"><b id="whoName"></b><span id="whoRole"></span></span>
       <svg class="chev"><use href="#ic-chev"/></svg>
     </button>
+    <button class="hdr-out" id="hdrLogout" type="button" aria-label="Keluar"><svg><use href="#ic-out"/></svg><span>Keluar</span></button>
   </header>
 
   <main>
@@ -400,10 +407,22 @@
 
     <!-- Akun -->
     <div id="v-akun" class="view hidden">
-      <div class="card">
+      <form class="card pr-card" id="prNamaForm">
+        <h3>Data akun</h3>
+        <label class="f"><span>Nama</span><input type="text" id="prNama" maxlength="60" required></label>
         <dl class="kv" id="akunKv"></dl>
-        <button class="btn red block" id="logoutBtn">Keluar</button>
-      </div>
+        <div class="err" id="prErr1"></div>
+        <button class="btn block" type="submit" id="prNamaBtn">Simpan nama</button>
+      </form>
+      <form class="card pr-card" id="prPwForm" autocomplete="off">
+        <h3>Ganti password</h3>
+        <label class="f"><span>Password lama</span><input type="password" id="prPwLama" autocomplete="current-password" required></label>
+        <label class="f"><span>Password baru <i>(minimal 6 karakter)</i></span><input type="password" id="prPwBaru" autocomplete="new-password" minlength="6" required></label>
+        <label class="f"><span>Ulangi password baru</span><input type="password" id="prPwUlang" autocomplete="new-password" minlength="6" required></label>
+        <label class="remember" style="margin:4px 2px 14px;font-size:13px"><input type="checkbox" id="prPwShow"><span class="box"><svg><use href="#ic-check"/></svg></span>Tampilkan password</label>
+        <div class="err" id="prErr2"></div>
+        <button class="btn block" type="submit" id="prPwBtn">Ganti password</button>
+      </form>
     </div>
     <div class="app-ft">FM Regional 3 • © 2026</div>
   </main>
@@ -590,20 +609,62 @@ function logout(silent){
   $('app').classList.add('hidden'); $('login').classList.remove('hidden');
   if (!silent) toast('Kamu sudah keluar.');
 }
-$('logoutBtn').addEventListener('click', function(){ logout(false); });
+$('hdrLogout').addEventListener('click', function(){ logout(false); });
+
+function setUserHeader(user){
+  $('whoName').textContent = user.nama || user.username;
+  $('whoRole').textContent = roleLabel(user);
+  $('avatar').textContent = initials(user.nama || user.username);
+}
+function fillProfile(user){
+  $('prNama').value = user.nama || '';
+  $('akunKv').innerHTML = '';
+  [['Username', user.username], ['Peran', roleLabel(user)]].forEach(function(r){
+    $('akunKv').appendChild(el('dt', {text: r[0]})); $('akunKv').appendChild(el('dd', {text: r[1] || '-'}));
+  });
+  $('prErr1').textContent = ''; $('prErr2').textContent = '';
+  $('prPwForm').reset();
+  ['prPwLama','prPwBaru','prPwUlang'].forEach(function(id){ $(id).type = 'password'; });
+}
+$('prNamaForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var nama = $('prNama').value.replace(/\s+/g, ' ').trim();
+  $('prErr1').textContent = '';
+  if (!nama) { $('prErr1').textContent = 'Nama tidak boleh kosong.'; return; }
+  $('prNamaBtn').disabled = true; busy(true, 'Menyimpan nama…');
+  api('updateProfile', { nama: nama }).then(function(res){
+    S.user = res.user; setUserHeader(res.user); fillProfile(res.user);
+    toast('Nama tersimpan.');
+  }).catch(function(err){ if (err.code !== 'AUTH') $('prErr1').textContent = err.message; })
+    .then(function(){ busy(false); $('prNamaBtn').disabled = false; });
+});
+$('prPwShow').addEventListener('change', function(){
+  var t = this.checked ? 'text' : 'password';
+  ['prPwLama','prPwBaru','prPwUlang'].forEach(function(id){ $(id).type = t; });
+});
+$('prPwForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var lama = $('prPwLama').value, baru = $('prPwBaru').value, ulang = $('prPwUlang').value;
+  $('prErr2').textContent = '';
+  if (baru.length < 6) { $('prErr2').textContent = 'Password baru minimal 6 karakter.'; return; }
+  if (baru !== ulang) { $('prErr2').textContent = 'Ulangi password baru belum sama.'; return; }
+  $('prPwBtn').disabled = true; busy(true, 'Mengganti password…');
+  api('changePassword', { lama: lama, baru: baru }).then(function(res){
+    var remember = false; try { remember = !!localStorage.getItem(TOKEN_KEY); } catch(x) {}
+    S.token = res.token; store(TOKEN_KEY, res.token, remember);
+    S.user = res.user; setUserHeader(res.user); fillProfile(res.user);
+    toast('Password diganti. Login di HP atau laptop lain perlu diulang.');
+  }).catch(function(err){ if (err.code !== 'AUTH') $('prErr2').textContent = err.message; })
+    .then(function(){ busy(false); $('prPwBtn').disabled = false; });
+});
 
 function startApp(user, areas){
   S.user = user; S.areas = areas || [];
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-  $('whoName').textContent = user.nama || user.username;
-  $('whoRole').textContent = roleLabel(user);
-  $('avatar').textContent = initials(user.nama || user.username);
+  setUserHeader(user);
   $('navActual').classList.toggle('hidden', user.role === 'VIEWER');
   $('navPlan').classList.toggle('hidden', user.role !== 'REGIONAL');
-  $('akunKv').innerHTML = '';
-  [['Nama', user.nama], ['Username', user.username], ['Peran', roleLabel(user)]].forEach(function(r){
-    $('akunKv').appendChild(el('dt', {text: r[0]})); $('akunKv').appendChild(el('dd', {text: r[1] || '-'}));
-  });
+  fillProfile(user);
 
   // Filter area kalender
   var af = $('areaFilter'); af.innerHTML = '';
@@ -639,7 +700,6 @@ var TITLES = { kalender: 'Kalender Event', actual: 'Isi Actual', plan: 'Input Pl
 Array.prototype.forEach.call(document.querySelectorAll('#nav .nv[data-v]'), function(b){
   b.addEventListener('click', function(){ go(b.getAttribute('data-v')); });
 });
-$('navLogout').addEventListener('click', function(){ logout(false); });
 function openSide(){ $('side').classList.add('open'); $('sideScrim').classList.remove('hidden'); }
 function closeSide(){ $('side').classList.remove('open'); $('sideScrim').classList.add('hidden'); }
 $('sideOpen').addEventListener('click', openSide);
