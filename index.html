@@ -230,6 +230,14 @@
   .dtable tr.tot td{font-weight:800;background:#f2faf5}
   .dtable tbody tr:not(.tot){cursor:pointer}
   .stchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+  .rank{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;box-shadow:var(--sh);padding:12px 14px;margin-bottom:8px}
+  .rank .no{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:#eef2f6;color:#475569;flex:none}
+  .rank .no.r1{background:#fde68a;color:#92400e}.rank .no.r2{background:#e2e8f0;color:#334155}.rank .no.r3{background:#fed7aa;color:#9a3412}
+  .rank .a{font-weight:800;min-width:96px}
+  .rank .m{flex:1;min-width:0;font-size:13px;color:var(--ink2)}
+  .rank .bar2{height:8px;border-radius:5px;background:#eef2f6;overflow:hidden;margin:4px 0 6px}
+  .rank .bar2 i{display:block;height:100%;background:var(--g500)}
+  .rank .bar2 i.lo{background:#d97706}.rank .bar2 i.bad{background:var(--bad)}
   .viewer .dl{position:absolute;bottom:20px;left:50%;transform:translateX(-50%)}
   #topbar{position:fixed;left:0;right:0;top:0;height:3px;z-index:95;overflow:hidden;opacity:0;transition:opacity .2s;pointer-events:none}
   #topbar.on{opacity:1}
@@ -466,6 +474,12 @@
       <div class="stchips" id="dStatus"></div>
       <div class="sec-t">Ringkasan per area</div>
       <div class="tblwrap"><table class="dtable" id="dTable"></table></div>
+      <div class="sec-t" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Peringkat area
+        <div class="seg" id="rankBy" style="text-transform:none;letter-spacing:0">
+          <button data-r="trial" class="on">Pencapaian trial</button><button data-r="lapor">Ketepatan lapor</button>
+        </div>
+      </div>
+      <div id="dRank"></div>
       <p class="hint" style="margin:10px 2px">*% trial dihitung dari event yang sudah lapor. Event dihitung di bulan tanggal mulainya. Event batal tidak dihitung. Biaya per trial = realisasi budget (atau budget plan bila realisasi kosong) dibagi actual trial, untuk event yang sudah lapor. Ketuk baris area untuk melihat kalendernya.</p>
     </div>
 
@@ -1159,6 +1173,7 @@ function renderEventDetail(ev){
   body.appendChild(sec);
 
   var acts = el('div', {class: 'acts'});
+  acts.appendChild(el('button', {class: 'btn ghost', type: 'button', onclick: function(){ downloadEventPdf(ev); }}, ['📄 Laporan PDF']));
   if (ev.can_report && ev.status !== 'Batal') {
     if (S.today >= ev.tgl_mulai) {
       acts.appendChild(el('button', {class: 'btn', onclick: function(){ closeModal(); openActualForm(ev); }}, [ev.actual ? 'Ubah actual' : 'Isi actual']));
@@ -2081,11 +2096,18 @@ function renderDash(){
     tb.appendChild(tr);
   });
   t.appendChild(tb);
+  renderRank();
 }
 function downloadDashCsv(){
   var d = dashData(), cols = dashCols();
   var lines = [cols.map(function(c){ return c.h; })];
   d.rows.concat([d.tot]).forEach(function(r){ lines.push(cols.map(function(c){ var v = c.v(r); return v === null ? '' : v; })); });
+  lines.push([]);
+  lines.push(['Peringkat area']);
+  lines.push(['Area','Event','Actual trial','Target trial (sudah lapor)','% trial','Lapor tepat waktu','Jatuh tempo lapor','% tepat waktu']);
+  rankData().sort(function(a, b){ return (b.trialPct === null ? -1 : b.trialPct) - (a.trialPct === null ? -1 : a.trialPct); }).forEach(function(r){
+    lines.push([r.area, r.n, r.act, r.tgt, r.trialPct, r.onTime, r.due, r.laporPct]);
+  });
   lines.push([]);
   lines.push(['Detail event']);
   var hd = ['Area','Nama event','Brand','Lokasi','No. dokumen','PIC','Tanggal mulai','Tanggal selesai','Status','Target trial','Actual trial','% trial','Budget','Realisasi','Biaya per trial'];
@@ -2106,8 +2128,228 @@ function downloadDashCsv(){
   saveBlob(new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8'}), 'Ringkasan_' + BULAN[S.dYm.m] + '_' + S.dYm.y + (S.dBrand ? '_' + S.dBrand : '') + '.csv');
 }
 
+/* ================= LAPORAN PDF PER EVENT ================= */
+var JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+function loadJsPdf(){
+  if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  return new Promise(function(res, rej){
+    var sc = document.createElement('script'); sc.src = JSPDF_URL;
+    sc.onload = function(){ window.jspdf && window.jspdf.jsPDF ? res(window.jspdf.jsPDF) : rej(new Error('Pembuat PDF gagal dimuat.')); };
+    sc.onerror = function(){ rej(new Error('Pembuat PDF gagal dimuat. Cek internet lalu coba lagi.')); };
+    document.head.appendChild(sc);
+  });
+}
+function imgSize(src){
+  return new Promise(function(res){ var im = new Image(); im.onload = function(){ res({ w: im.naturalWidth || 4, h: im.naturalHeight || 3 }); }; im.onerror = function(){ res({ w: 4, h: 3 }); }; im.src = src; });
+}
+function pdfFileName(ev){
+  return ('Laporan_' + ev.nama_event + '_' + ev.area + '_' + ev.tgl_mulai).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 110) + '.pdf';
+}
+/* Susun PDF A4: info event, plan vs actual, catatan, dan foto. photos = [{src, w, h}] */
+function buildEventPdf(JsPDF, ev, metrics, photos, info){
+  var doc = new JsPDF({ unit: 'mm', format: 'a4' });
+  var W = 210, H = 297, M = 14, CW = W - 2 * M, y = 0;
+  var G = [43, 110, 82], INK = [24, 33, 47], MUTED = [100, 116, 139], LINE = [226, 232, 240];
+  function txt(s){ return String(s === null || s === undefined || s === '' ? '-' : s).replace(/[\u2013\u2014]/g, '-').replace(/[^\x09\x0A\x0D\x20-\x7E\u00A0-\u00FF]/g, ''); }
+  function color(c){ doc.setTextColor(c[0], c[1], c[2]); }
+  function need(h){ if (y + h > H - 18) { doc.addPage(); y = M; } }
+  // Kepala
+  doc.setFillColor(G[0], G[1], G[2]); doc.rect(0, 0, W, 26, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(220, 252, 231);
+  doc.text('LAPORAN EVENT', M, 10);
+  doc.setFontSize(14); doc.setTextColor(255, 255, 255); doc.text('Regional 3 FM', M, 18);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(220, 252, 231);
+  doc.text(txt(info.status), W - M, 10, { align: 'right' });
+  doc.text(txt(ev.area), W - M, 18, { align: 'right' });
+  y = 36;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); color(INK);
+  var title = doc.splitTextToSize(txt(ev.nama_event), CW);
+  doc.text(title, M, y); y += title.length * 7 + 2;
+  // Info dua kolom
+  var a = ev.actual || null;
+  var rows = [
+    ['Brand', ev.brand], ['No. dokumen', ev.no_dokumen],
+    ['Lokasi', ev.lokasi], ['PIC', ev.pic],
+    ['Tanggal plan', fmtRange(ev.tgl_mulai, ev.tgl_selesai)], ['Tanggal jalan', a ? fmtRange(a.tgl_jalan_mulai, a.tgl_jalan_selesai) : '-'],
+    ['Dilapor oleh', a ? a.dilapor_oleh : '-'], ['Dilapor pada', a && a.dilapor_pada ? String(a.dilapor_pada).slice(0, 16) : '-']
+  ];
+  doc.setFontSize(9.5);
+  for (var i = 0; i < rows.length; i += 2) {
+    [rows[i], rows[i + 1]].forEach(function(r, k){
+      if (!r) return;
+      var x = M + k * (CW / 2);
+      doc.setFont('helvetica', 'normal'); color(MUTED); doc.text(r[0], x, y);
+      doc.setFont('helvetica', 'bold'); color(INK);
+      doc.text(doc.splitTextToSize(txt(r[1]), CW / 2 - 32)[0] || '-', x + 28, y);
+    });
+    y += 6;
+  }
+  y += 3;
+  // Plan vs actual
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); color(G); doc.text('PLAN VS ACTUAL', M, y); y += 4;
+  var cols = [M, M + 78, M + 116, M + 154], cw = [78, 38, 38, 28];
+  function trow(vals, head){
+    need(8);
+    if (head) { doc.setFillColor(242, 250, 245); doc.rect(M, y, CW, 7.5, 'F'); }
+    doc.setFont('helvetica', head ? 'bold' : 'normal'); doc.setFontSize(head ? 8.5 : 9.5); color(head ? MUTED : INK);
+    vals.forEach(function(v, k){
+      if (k === 0) doc.text(txt(v), cols[k] + 2, y + 5.2);
+      else doc.text(txt(v), cols[k] + cw[k] - 2, y + 5.2, { align: 'right' });
+    });
+    doc.setDrawColor(LINE[0], LINE[1], LINE[2]); doc.line(M, y + 7.5, M + CW, y + 7.5);
+    y += 7.5;
+  }
+  function f(n){ return n === null || n === undefined || n === '' ? '-' : Number(n).toLocaleString('id-ID'); }
+  function frp(n){ return n === null || n === undefined || n === '' ? '-' : 'Rp' + Number(n).toLocaleString('id-ID'); }
+  function pc(act, plan){ var p = pctOf(act, plan); return p === null ? '-' : p + '%'; }
+  trow(['Item', 'Plan', 'Actual', '%'], true);
+  trow(['Trial', f(ev.target_trial), a ? f(a.actual_trial) : '-', a ? pc(a.actual_trial, ev.target_trial) : '-']);
+  (metrics || []).forEach(function(m){
+    var pl = ev.targets ? ev.targets[m.kode] : null, ac = a && a.metrics ? a.metrics[m.kode] : null;
+    if ((pl === null || pl === undefined) && (ac === null || ac === undefined)) return;
+    trow([m.nama + (m.satuan ? ' (' + m.satuan + ')' : ''), f(pl), f(ac), pc(ac, pl)]);
+  });
+  var real = a ? a.realisasi_budget : null;
+  trow(['Budget', frp(ev.budget), frp(real), (real !== null && real !== undefined) ? pc(real, ev.budget) : '-']);
+  var biaya = a ? (real !== null && real !== undefined ? real : ev.budget) : null;
+  trow(['Biaya per trial', frp(costPerTrial(ev.budget, ev.target_trial)), a ? frp(costPerTrial(biaya, a.actual_trial)) : '-', '']);
+  y += 5;
+  // Catatan
+  function note(label, val){
+    if (!val) return;
+    var lines = doc.splitTextToSize(txt(val), CW);
+    need(8 + Math.min(lines.length, 12) * 4.5);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); color(MUTED); doc.text(label, M, y); y += 4.5;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); color(INK);
+    lines.slice(0, 12).forEach(function(l){ doc.text(l, M, y); y += 4.5; });
+    y += 2;
+  }
+  note('Catatan plan', ev.catatan);
+  note('Catatan actual', a ? a.catatan : '');
+  if (!a) note('Laporan actual', 'Belum ada laporan actual untuk event ini.');
+  // Foto
+  if (photos.length) {
+    need(20);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); color(G); doc.text('DOKUMENTASI (' + photos.length + ' FOTO)', M, y); y += 4;
+    var gap = 5, pw = (CW - gap) / 2, ph = pw * 0.75;
+    photos.forEach(function(p, i){
+      var col = i % 2;
+      if (col === 0) need(ph + 8);
+      var x = M + col * (pw + gap);
+      doc.setFillColor(248, 250, 252); doc.rect(x, y, pw, ph, 'F');
+      var r = Math.min(pw / p.w, ph / p.h), iw = p.w * r, ih = p.h * r;
+      try { doc.addImage(p.src, /png/i.test(p.src.slice(0, 30)) ? 'PNG' : 'JPEG', x + (pw - iw) / 2, y + (ph - ih) / 2, iw, ih); } catch (e) {}
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); color(MUTED); doc.text('Foto ' + (p.n || i + 1), x, y + ph + 4);
+      if (col === 1 || i === photos.length - 1) y += ph + 8;
+    });
+  }
+  // Kaki halaman
+  var pages = doc.getNumberOfPages();
+  for (var pgi = 1; pgi <= pages; pgi++) {
+    doc.setPage(pgi);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); color(MUTED);
+    doc.text(txt('FM Regional 3 | dibuat ' + info.dibuat + (info.oleh ? ' oleh ' + info.oleh : '')), M, H - 8);
+    doc.text('Hal ' + pgi + '/' + pages, W - M, H - 8, { align: 'right' });
+  }
+  return doc;
+}
+function downloadEventPdf(ev){
+  ev = findEvent(ev.event_id) || ev;
+  var ids = ev.actual && ev.actual.photos ? ev.actual.photos.map(function(id, i){ return id ? { id: id, n: i + 1 } : null; }).filter(Boolean) : [];
+  busy(true, ids.length ? 'Menyiapkan laporan PDF (mengambil ' + ids.length + ' foto)…' : 'Menyiapkan laporan PDF…');
+  var JsPDF;
+  loadJsPdf().then(function(J){
+    JsPDF = J;
+    return Promise.all(ids.map(function(p){
+      return api('getFile', { id: p.id }, { retry: 2 }).then(function(res){
+        var src = 'data:' + (res.mime || 'image/jpeg') + ';base64,' + res.base64;
+        return imgSize(src).then(function(sz){ return { src: src, w: sz.w, h: sz.h, n: p.n }; });
+      }).catch(function(){ return null; });
+    }));
+  }).then(function(photos){
+    photos = photos.filter(Boolean);
+    var now = new Date();
+    var doc = buildEventPdf(JsPDF, ev, S.metrics, photos, {
+      status: evState(ev).t, oleh: S.user ? (S.user.nama || S.user.username) : '',
+      dibuat: now.getDate() + ' ' + BLN[now.getMonth()] + ' ' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes())
+    });
+    saveBlob(doc.output('blob'), pdfFileName(ev));
+    toast('Laporan PDF diunduh' + (photos.length < ids.length ? ' (' + (ids.length - photos.length) + ' foto gagal diambil)' : '') + '.', photos.length < ids.length);
+  }).catch(function(err){ if (err.code !== 'AUTH') toast(err.message, true); })
+    .then(function(){ busy(false); });
+}
+
+/* ================= PERINGKAT AREA BULANAN ================= */
+S.rankBy = 'trial';
+Array.prototype.forEach.call(document.querySelectorAll('#rankBy button'), function(b){
+  b.addEventListener('click', function(){
+    S.rankBy = b.getAttribute('data-r');
+    Array.prototype.forEach.call(document.querySelectorAll('#rankBy button'), function(x){ x.classList.toggle('on', x === b); });
+    renderRank();
+  });
+});
+/* Lapor tepat waktu = actual dikirim paling lambat H+2 setelah event selesai. */
+function rankData(){
+  var list = S.dEvents.filter(function(ev){ return !S.dBrand || (ev.brand || '').toUpperCase() === S.dBrand.toUpperCase(); });
+  var by = {};
+  S.areas.forEach(function(a){ by[a] = { area: a, n: 0, act: 0, tgt: 0, due: 0, onTime: 0, late: 0 }; });
+  list.forEach(function(ev){
+    if (ev.status === 'Batal') return;
+    var r = by[ev.area] || (by[ev.area] = { area: ev.area, n: 0, act: 0, tgt: 0, due: 0, onTime: 0, late: 0 });
+    r.n++;
+    var deadline = addDays(ev.tgl_selesai || ev.tgl_mulai, BATAS_LAPOR);
+    if (ev.actual) {
+      r.act += Number(ev.actual.actual_trial) || 0; r.tgt += Number(ev.target_trial) || 0;
+      var tgl = String(ev.actual.dilapor_pada || '').slice(0, 10);
+      r.due++;
+      if (!tgl || tgl <= deadline) r.onTime++; else r.late++;
+    } else if (S.today > deadline) { r.due++; r.late++; }
+  });
+  return Object.keys(by).map(function(k){
+    var r = by[k];
+    r.trialPct = r.tgt ? Math.round(r.act / r.tgt * 100) : null;
+    r.laporPct = r.due ? Math.round(r.onTime / r.due * 100) : null;
+    return r;
+  });
+}
+function renderRank(){
+  var box = $('dRank'); if (!box) return;
+  box.innerHTML = '';
+  var rows = rankData();
+  var key = S.rankBy === 'lapor' ? 'laporPct' : 'trialPct', other = key === 'trialPct' ? 'laporPct' : 'trialPct';
+  rows.sort(function(a, b){
+    var x = a[key], y = b[key];
+    if (x === null && y === null) return (b[other] || -1) - (a[other] || -1);
+    if (x === null) return 1; if (y === null) return -1;
+    return y - x || (b[other] || -1) - (a[other] || -1) || b.n - a.n;
+  });
+  var rank = 0, last = null;
+  rows.forEach(function(r, i){
+    var v = r[key];
+    if (v !== null && v !== last) { rank = i + 1; last = v; }
+    var shown = v === null ? '-' : rank;
+    var pct = v === null ? 0 : Math.min(100, v);
+    var cls = v === null ? '' : v >= 100 ? '' : v >= 80 ? 'lo' : 'bad';
+    var main = key === 'trialPct'
+      ? (r.trialPct === null ? 'Belum ada actual' : 'Trial ' + r.trialPct + '% (' + num(r.act) + ' dari ' + num(r.tgt) + ')')
+      : (r.laporPct === null ? 'Belum ada event yang jatuh tempo lapor' : 'Tepat waktu ' + r.onTime + ' dari ' + r.due + ' (' + r.laporPct + '%)');
+    var sub = key === 'trialPct'
+      ? (r.laporPct === null ? 'Lapor: belum jatuh tempo' : 'Lapor tepat waktu ' + r.onTime + '/' + r.due) + ' · ' + r.n + ' event'
+      : (r.trialPct === null ? 'Trial: belum ada actual' : 'Trial ' + r.trialPct + '%') + ' · ' + r.n + ' event';
+    box.appendChild(el('div', {class: 'rank'}, [
+      el('span', {class: 'no' + (shown === 1 ? ' r1' : shown === 2 ? ' r2' : shown === 3 ? ' r3' : ''), text: String(shown)}),
+      el('span', {class: 'a', text: r.area}),
+      el('div', {class: 'm'}, [
+        el('div', {style: 'font-weight:700;color:var(--ink)', text: main}),
+        el('div', {class: 'bar2'}, [el('i', {class: cls, style: 'width:' + pct + '%'})]),
+        el('div', {text: sub})
+      ])
+    ]));
+  });
+}
+
 /* Untuk pengujian otomatis */
-window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, logout: logout };
+window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, logout: logout, buildEventPdf: buildEventPdf, rankData: rankData };
 
 /* ================= START ================= */
 (function boot(){
