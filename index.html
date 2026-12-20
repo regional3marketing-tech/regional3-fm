@@ -246,6 +246,10 @@
   @keyframes sp{to{transform:rotate(360deg)}}
   #busy .msg{font-size:14px;font-weight:700;background:#fff;padding:7px 13px;border-radius:10px;box-shadow:var(--sh)}
   .hint{font-size:13px;color:var(--ink2)}
+  .hint.ok{color:var(--g700);font-weight:600}
+  .pdf-auto{background:var(--g50);border:1px dashed var(--g300);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+  .pdf-auto .f{margin-bottom:6px}
+  .f input.auto,.f select.auto,.f textarea.auto{background:#fffbe6;border-color:#e6c95c}
   .soonbox{text-align:center;padding:44px 16px}
   .soonbox .mark{width:64px;height:64px;border-radius:18px;margin-bottom:6px}
 </style>
@@ -367,6 +371,13 @@
       <h2 class="page" id="planTitle">Input Plan Event</h2>
       <form class="card" id="planForm">
         <input type="hidden" id="pId">
+        <div class="pdf-auto">
+          <label class="f"><span>Isi otomatis dari PDF pengajuan <i>(opsional, maks 15 MB)</i></span>
+            <input type="file" id="pPdf" accept="application/pdf,.pdf"></label>
+          <div class="hint">Pilih PDF pengajuan, form di bawah terisi sendiri dan PDF ikut dilampirkan. Tanpa PDF, isi form manual saja.</div>
+          <div class="hint" id="pPdfNow"></div>
+          <div class="hint ok" id="pPdfAuto"></div>
+        </div>
         <label class="f"><span>Area</span><select id="pArea" required></select></label>
         <label class="f"><span>Nama event</span><input type="text" id="pNama" required maxlength="150"></label>
         <div class="row2">
@@ -382,9 +393,6 @@
           <label class="f"><span>Budget (Rp)</span><input type="text" id="pBudget" inputmode="numeric" placeholder="cth. 5.000.000"></label>
         </div>
         <label class="f"><span>Catatan <i>(opsional)</i></span><textarea id="pCatatan" maxlength="1000"></textarea></label>
-        <label class="f"><span>PDF pengajuan event <i>(opsional, maks 15 MB)</i></span>
-          <input type="file" id="pPdf" accept="application/pdf,.pdf"></label>
-        <div class="hint" id="pPdfNow"></div>
         <div class="err" id="pErr"></div>
         <div class="acts">
           <button type="button" class="btn ghost hidden" id="pCancel">Batal ubah</button>
@@ -1210,13 +1218,231 @@ function compressImage(file){
   });
 }
 
+/* ==PDFPARSE-START== Baca PDF pengajuan event lalu isi form plan */
+var PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+var PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+var PDF_BULAN = { jan:1, januari:1, feb:2, februari:2, pebruari:2, mar:3, maret:3, apr:4, april:4, mei:5, may:5, jun:6, juni:6,
+  jul:7, juli:7, agu:8, agt:8, ags:8, agus:8, agustus:8, aug:8, sep:9, sept:9, september:9, okt:10, oktober:10, oct:10,
+  nov:11, nopember:11, november:11, des:12, desember:12, dec:12 };
+var AREA_ALIAS = { jogja: ['yogyakarta', 'jogjakarta', 'jogja', 'yogya', 'diy'], solo: ['surakarta', 'solo'],
+  semarang: ['semarang'], tegal: ['tegal'], purwokerto: ['purwokerto', 'banyumas'], pati: ['pati'] };
+
+function pdfNum(s){
+  if (s === null || s === undefined) return null;
+  s = String(s).replace(/rp\.?/i, '').replace(/\s/g, '');
+  var m = s.match(/^([\d.]+)(,\d+)?$/) || s.match(/([\d.]+)(,\d+)?/);
+  if (!m) return null;
+  var n = Number(m[1].replace(/\./g, ''));
+  return isNaN(n) ? null : n;
+}
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function pdfIso(d, m, y){
+  if (!d || !m || !y) return '';
+  if (y < 100) y += 2000;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+  return y + '-' + pad2(m) + '-' + pad2(d);
+}
+/* "26 Desember 2026", "26-28 Desember 2026", "26 Desember - 2 Januari 2027", "26/12/2026 - 28/12/2026" */
+function pdfDates(s){
+  if (!s) return null;
+  var t = s.toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ');
+  var r1 = t.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})(?:\s*(?:-|s\.?d\.?|sampai|hingga)\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4}))?/);
+  if (r1) {
+    var a = pdfIso(+r1[1], +r1[2], +r1[3]);
+    var b = r1[4] ? pdfIso(+r1[4], +r1[5], +r1[6]) : a;
+    if (a) return { mulai: a, selesai: b || a };
+  }
+  var tok = t.match(/\d{1,2}\s*(?:(?:-|s\.?d\.?|sampai|hingga|&|dan)\s*\d{1,2}\s*)?[a-z]+\.?\s*(?:\d{4})?/g) || [];
+  var found = [];
+  tok.forEach(function(x){
+    var mm = x.match(/^(\d{1,2})\s*(?:(?:-|s\.?d\.?|sampai|hingga|&|dan)\s*(\d{1,2})\s*)?([a-z]+)\.?\s*(\d{4})?/);
+    if (!mm || !PDF_BULAN[mm[3]]) return;
+    found.push({ d1: +mm[1], d2: mm[2] ? +mm[2] : null, m: PDF_BULAN[mm[3]], y: mm[4] ? +mm[4] : null });
+  });
+  if (!found.length) return null;
+  var lastY = null;
+  for (var i = found.length - 1; i >= 0; i--) { if (found[i].y) lastY = found[i].y; else found[i].y = lastY; }
+  var yNow = new Date().getFullYear();
+  found.forEach(function(f){ if (!f.y) f.y = yNow; });
+  var f0 = found[0], fN = found[found.length - 1];
+  var mulai = pdfIso(f0.d1, f0.m, f0.y);
+  var selesai = found.length > 1 ? pdfIso(fN.d2 || fN.d1, fN.m, fN.y) : pdfIso(f0.d2 || f0.d1, f0.m, f0.y);
+  if (!mulai) return null;
+  if (!selesai || selesai < mulai) selesai = mulai;
+  return { mulai: mulai, selesai: selesai };
+}
+function pdfLabel(lines, names){
+  for (var i = 0; i < lines.length; i++) {
+    for (var j = 0; j < names.length; j++) {
+      var re = new RegExp('^\\s*' + names[j] + '\\s*:\\s*(.+?)\\s*$', 'i');
+      var m = lines[i].match(re);
+      if (m && m[1].trim()) return m[1].trim();
+    }
+  }
+  return '';
+}
+function pdfArea(text, areaNames){
+  if (!text) return '';
+  var t = text.toLowerCase();
+  for (var i = 0; i < areaNames.length; i++) {
+    var key = areaNames[i].toLowerCase(), al = AREA_ALIAS[key] || [key];
+    for (var j = 0; j < al.length; j++) if (new RegExp('\\b' + al[j] + '\\b').test(t)) return areaNames[i];
+  }
+  return '';
+}
+function parsePengajuan(lines, areaNames){
+  lines = lines.map(function(l){ return String(l).replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  var out = {}, all = lines.join('\n');
+  out.area = pdfArea(pdfLabel(lines, ['Area']), areaNames) || pdfArea(pdfLabel(lines, ['Usulan Project']), areaNames)
+    || pdfArea(pdfLabel(lines, ['Rayon']), areaNames) || pdfArea(pdfLabel(lines, ['Project Planner']), areaNames);
+  out.nama_event = pdfLabel(lines, ['Nama Project', 'Nama Event', 'Nama Program', 'Judul Event']);
+  out.brand = pdfLabel(lines, ['Brand']);
+  var tg = pdfDates(pdfLabel(lines, ['Tanggal Project', 'Tanggal Event', 'Tanggal Pelaksanaan', 'Tanggal', 'Periode', 'Waktu Pelaksanaan']));
+  if (tg) { out.tgl_mulai = tg.mulai; out.tgl_selesai = tg.selesai; }
+  /* lokasi: label, atau venue di baris "Fresh Money ..." (cost plan), atau "Tape in event (di) ..." */
+  var lok = pdfLabel(lines, ['Lokasi', 'Venue', 'Tempat', 'Lokasi Event']);
+  if (!lok) {
+    var v = [];
+    lines.forEach(function(l){
+      var m = l.match(/fresh money\s+(.+?)\s+\d+\s+rp/i);
+      if (m) { var n = m[1].trim(); if (v.indexOf(n) < 0) v.push(n); }
+    });
+    if (!v.length) lines.forEach(function(l){
+      var m = l.match(/tape in event\s+(?:di\s+)?(.+?)(?:\s+(?:dengan|pada|di tanggal|tanggal)\b|[.,]|$)/i);
+      if (m) { var n = m[1].trim(); if (n && v.indexOf(n) < 0) v.push(n); }
+    });
+    lok = v.join(', ');
+  }
+  out.lokasi = lok;
+  /* target trial: baris "Total N" sesudah "Trial", atau "Trial : N" */
+  var trial = null;
+  for (var i = 0; i < lines.length && trial === null; i++) {
+    if (/\btrial\b/i.test(lines[i]) && !/cost trial/i.test(lines[i])) {
+      var m0 = lines[i].match(/trial\s*:?\s*([\d.]+)\s*$/i);
+      for (var k = i; k < Math.min(lines.length, i + 8); k++) {
+        var mt = lines[k].match(/^total\s*:?\s*([\d.]+)\s*$/i);
+        if (mt) { trial = pdfNum(mt[1]); break; }
+      }
+      if (trial === null && m0) trial = pdfNum(m0[1]);
+    }
+  }
+  if (trial === null) { var tt = pdfLabel(lines, ['Target Trial', 'Total Trial']); if (tt) trial = pdfNum(tt); }
+  out.target_trial = trial;
+  /* budget: Grand Total, lalu Total Cost / Total Biaya */
+  var budget = null, keys = [/grand total/i, /total cost(?! ?\/)/i, /total biaya/i, /total anggaran/i];
+  for (var b = 0; b < keys.length && budget === null; b++) {
+    for (var i2 = 0; i2 < lines.length; i2++) {
+      if (keys[b].test(lines[i2])) {
+        var mb = lines[i2].match(/rp\.?\s*([\d.]+(?:,\d+)?)/i) || lines[i2].match(/([\d.]{5,}(?:,\d+)?)/);
+        if (mb) { budget = pdfNum(mb[1]); break; }
+      }
+    }
+  }
+  out.budget = budget;
+  /* catatan: nomor dokumen, target audience, mekanisme singkat */
+  var cat = [], doc = all.match(/document number\s*:?\s*(\S+)/i), ta = all.match(/target audience\s*:?\s*([\d.]+)/i);
+  if (doc) cat.push('No. dokumen ' + doc[1] + '.');
+  if (ta) cat.push('Target audience ' + ta[1] + '.');
+  var mi = -1;
+  for (var x = 0; x < lines.length; x++) if (/^\d*\.?\s*mekanisme\b/i.test(lines[x])) { mi = x; break; }
+  if (mi >= 0) {
+    var mek = [];
+    for (var y = mi + 1; y < lines.length; y++) {
+      var l = lines[y];
+      if (/^(created by|digitally signed|date:|document number|[a-z]\.\s|\d+\.\s*(objective|latar|cost)|proposal program)/i.test(l)) break;
+      mek.push(l);
+    }
+    if (mek.length) cat.push('Mekanisme: ' + mek.join(' '));
+  }
+  out.catatan = cat.join(' ').slice(0, 1000);
+  return out;
+}
+/* Gabungkan potongan teks pdf.js jadi baris (berdasarkan posisi y) */
+function pdfItemsToLines(items){
+  var rows = [];
+  items.forEach(function(it){
+    if (!it.str || !it.str.trim()) return;
+    var x = it.transform[4], y = it.transform[5], row = null;
+    for (var i = 0; i < rows.length; i++) if (Math.abs(rows[i].y - y) < 3) { row = rows[i]; break; }
+    if (!row) { row = { y: y, parts: [] }; rows.push(row); }
+    row.parts.push({ x: x, s: it.str });
+  });
+  rows.sort(function(a, b){ return b.y - a.y; });
+  return rows.map(function(r){
+    r.parts.sort(function(a, b){ return a.x - b.x; });
+    return r.parts.map(function(p){ return p.s; }).join(' ');
+  });
+}
+function loadPdfJs(){
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise(function(res, rej){
+    var s = document.createElement('script'); s.src = PDFJS_URL;
+    s.onload = function(){
+      if (!window.pdfjsLib) return rej(new Error('Pembaca PDF gagal dimuat.'));
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; res(window.pdfjsLib);
+    };
+    s.onerror = function(){ rej(new Error('Pembaca PDF gagal dimuat. Cek internet lalu coba lagi.')); };
+    document.head.appendChild(s);
+  });
+}
+function readPdfLines(file){
+  return loadPdfJs().then(function(lib){
+    return file.arrayBuffer().then(function(buf){ return lib.getDocument({ data: buf }).promise; });
+  }).then(function(pdf){
+    var n = Math.min(pdf.numPages, 10), jobs = [];
+    for (var i = 1; i <= n; i++) jobs.push(pdf.getPage(i).then(function(p){ return p.getTextContent(); }));
+    return Promise.all(jobs).then(function(cs){
+      var lines = [];
+      cs.forEach(function(c){ lines = lines.concat(pdfItemsToLines(c.items)); });
+      return lines;
+    });
+  });
+}
+/* ==PDFPARSE-END== */
+
 /* ================= FORM PLAN (REGIONAL) ================= */
 function resetPlanForm(){
   $('planForm').reset();
   $('pId').value = ''; $('planTitle').textContent = 'Input Plan Event';
   $('pSave').textContent = 'Simpan plan'; $('pCancel').classList.add('hidden');
-  $('pPdfNow').textContent = ''; $('pErr').textContent = '';
+  $('pPdfNow').textContent = ''; $('pErr').textContent = ''; clearAuto();
 }
+function clearAuto(){
+  $('pPdfAuto').textContent = '';
+  ['pArea','pNama','pBrand','pLokasi','pMulai','pSelesai','pTarget','pBudget','pCatatan'].forEach(function(id){ $(id).classList.remove('auto'); });
+}
+function fillFromPdf(r){
+  var n = 0;
+  function put(id, v){ if (v === null || v === undefined || v === '') return; $(id).value = v; $(id).classList.add('auto'); n++; }
+  if (r.area) { var ok = [].some.call($('pArea').options, function(o){ return o.value === r.area; }); if (ok) put('pArea', r.area); }
+  put('pNama', r.nama_event); put('pBrand', r.brand); put('pLokasi', r.lokasi);
+  put('pMulai', r.tgl_mulai); put('pSelesai', r.tgl_selesai || r.tgl_mulai);
+  put('pTarget', r.target_trial);
+  if (r.budget !== null && r.budget !== undefined) put('pBudget', Number(r.budget).toLocaleString('id-ID'));
+  put('pCatatan', r.catatan);
+  return n;
+}
+$('pPdf').addEventListener('change', function(){
+  clearAuto();
+  var file = this.files[0];
+  if (!file) return;
+  if (file.size > 15 * 1024 * 1024) { $('pErr').textContent = 'PDF terlalu besar (maks 15 MB).'; return; }
+  $('pErr').textContent = '';
+  busy(true, 'Membaca PDF…');
+  readPdfLines(file).then(function(lines){
+    var txt = lines.join('').replace(/\s/g, '');
+    if (txt.length < 20) { $('pPdfAuto').textContent = 'PDF ini tidak berisi teks (hasil scan/foto), jadi isi form manual. PDF tetap dilampirkan.'; return; }
+    var areas = [].map.call($('pArea').options, function(o){ return o.value; }).filter(Boolean);
+    var n = fillFromPdf(parsePengajuan(lines, areas));
+    $('pPdfAuto').textContent = n ? 'Terisi otomatis dari PDF: ' + n + ' kolom (warna kuning). Cek dulu, lalu tekan Simpan plan.'
+      : 'Isi PDF tidak dikenali, isi form manual. PDF tetap dilampirkan.';
+  }).catch(function(err){
+    $('pPdfAuto').textContent = 'PDF tidak bisa dibaca otomatis (' + err.message + '). Isi form manual; PDF tetap dilampirkan.';
+  }).then(function(){ busy(false); });
+});
+['pArea','pNama','pBrand','pLokasi','pMulai','pSelesai','pTarget','pBudget','pCatatan'].forEach(function(id){
+  $(id).addEventListener('input', function(){ this.classList.remove('auto'); });
+});
 function editPlan(ev){
   go('plan');
   $('pId').value = ev.event_id; $('pArea').value = ev.area; $('pNama').value = ev.nama_event;
@@ -1224,7 +1450,7 @@ function editPlan(ev){
   $('pMulai').value = ev.tgl_mulai; $('pSelesai').value = ev.tgl_selesai || '';
   $('pTarget').value = ev.target_trial !== null ? ev.target_trial : '';
   $('pBudget').value = ev.budget !== null ? Number(ev.budget).toLocaleString('id-ID') : '';
-  $('pCatatan').value = ev.catatan; $('pPdf').value = '';
+  $('pCatatan').value = ev.catatan; $('pPdf').value = ''; clearAuto();
   $('pPdfNow').textContent = ev.has_pdf ? 'PDF sekarang: ' + ev.pdf_nama + '. Pilih file baru kalau mau mengganti.' : '';
   $('planTitle').textContent = 'Ubah Plan Event'; $('pSave').textContent = 'Simpan perubahan';
   $('pCancel').classList.remove('hidden'); $('pErr').textContent = '';
