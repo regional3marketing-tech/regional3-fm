@@ -293,7 +293,7 @@
       <button type="button" class="eye" id="eyeBtn" aria-label="Tampilkan password"><svg class="i" style="position:static;transform:none"><use href="#ic-eye"/></svg></button>
     </div>
 
-    <label class="remember"><input type="checkbox" id="lgRemember" checked><span class="box"><svg><use href="#ic-check"/></svg></span>Tetap masuk</label>
+    <label class="remember"><input type="checkbox" id="lgRemember" checked><span class="box"><svg><use href="#ic-check"/></svg></span>Ingat username</label>
     <div class="err" id="lgErr"></div>
     <button class="btn-signin" type="submit" id="lgBtn"><span id="lgBtnTxt">Sign In</span><svg class="i" style="width:18px;height:18px"><use href="#ic-arrow"/></svg></button>
 
@@ -443,6 +443,7 @@ var BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','De
 var HARI = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
 var HARI_PANJANG = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 var TOKEN_KEY = 'fm3space_token';
+var USER_KEY = 'fm3space_username';
 
 /* ================= STATE ================= */
 var S = {
@@ -524,10 +525,14 @@ function store(k, v, remember){
 }
 function load(k){
   var v = null;
-  try { v = localStorage.getItem(k); } catch(e) {}
-  if (!v) { try { v = sessionStorage.getItem(k); } catch(e) {} }
+  try { v = sessionStorage.getItem(k); } catch(e) {}
   return v;
 }
+/* Username yang diingat di perangkat ini (password tidak pernah disimpan web; isi otomatis lewat fitur simpan password browser). */
+function rememberUsername(u){
+  try { if (u) localStorage.setItem(USER_KEY, u); else localStorage.removeItem(USER_KEY); } catch(e) {}
+}
+function savedUsername(){ try { return localStorage.getItem(USER_KEY) || ''; } catch(e) { return ''; } }
 
 /* ================= API ================= */
 function hasGas(){ return typeof google !== 'undefined' && google.script && google.script.run; }
@@ -591,7 +596,8 @@ $('loginForm').addEventListener('submit', function(e){
   $('lgBtn').disabled = true; $('lgBtnTxt').textContent = 'Memeriksa…';
   S.token = null;
   api('login', { username: u, password: p }, { retry: 2 }).then(function(res){
-    S.token = res.token; store(TOKEN_KEY, res.token, $('lgRemember').checked);
+    S.token = res.token; store(TOKEN_KEY, res.token, false);
+    rememberUsername($('lgRemember').checked ? u : '');
     $('lgPass').value = '';
     startApp(res.user, res.areas);
   }).catch(function(err){
@@ -646,8 +652,7 @@ $('prPwForm').addEventListener('submit', function(e){
   if (baru !== ulang) { $('prErr2').textContent = 'Ulangi password baru belum sama.'; return; }
   $('prPwBtn').disabled = true; busy(true, 'Mengganti password…');
   api('changePassword', { lama: lama, baru: baru }).then(function(res){
-    var remember = false; try { remember = !!localStorage.getItem(TOKEN_KEY); } catch(x) {}
-    S.token = res.token; store(TOKEN_KEY, res.token, remember);
+    S.token = res.token; store(TOKEN_KEY, res.token, false);
     S.user = res.user; setUserHeader(res.user); fillProfile(res.user);
     toast('Password diganti. Login di HP atau laptop lain perlu diulang.');
   }).catch(function(err){ if (err.code !== 'AUTH') $('prErr2').textContent = err.message; })
@@ -1267,8 +1272,12 @@ $('planForm').addEventListener('submit', function(e){
 
 /* ================= START ================= */
 (function boot(){
+  /* Setiap kali web dibuka, mulai dari halaman login. Sesi hanya bertahan selama tab ini terbuka (muat ulang tidak keluar). */
+  try { localStorage.removeItem(TOKEN_KEY); } catch(e) {}
+  var su = savedUsername();
+  if (su) { $('lgUser').value = su; $('lgRemember').checked = true; }
   var t = load(TOKEN_KEY);
-  if (!t) return;
+  if (!t) { setTimeout(function(){ (su ? $('lgPass') : $('lgUser')).focus(); }, 0); return; }
   S.token = t;
   busy(true, 'Memuat…');
   api('me', {}, { retry: 2 }).then(function(res){ startApp(res.user, res.areas); })
