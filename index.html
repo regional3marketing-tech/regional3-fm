@@ -231,6 +231,17 @@
   .dtable tbody tr:not(.tot){cursor:pointer}
   .stchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
   .viewer .dl{position:absolute;bottom:20px;left:50%;transform:translateX(-50%)}
+  #topbar{position:fixed;left:0;right:0;top:0;height:3px;z-index:95;overflow:hidden;opacity:0;transition:opacity .2s;pointer-events:none}
+  #topbar.on{opacity:1}
+  #topbar::before{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,var(--g500),var(--g700),transparent);animation:tb 1.1s ease-in-out infinite}
+  @keyframes tb{0%{left:-40%}100%{left:100%}}
+  .skel{background:linear-gradient(90deg,#eef2f6 25%,#f7f9fb 37%,#eef2f6 63%);background-size:400% 100%;animation:sk 1.3s ease infinite;border-radius:10px}
+  @keyframes sk{0%{background-position:100% 50%}100%{background-position:0 50%}}
+  .skel-row{height:64px;margin-bottom:8px;border-radius:14px}
+  #calGrid.loading .day{background:linear-gradient(90deg,#fff 25%,#f4f7f9 37%,#fff 63%);background-size:400% 100%;animation:sk 1.3s ease infinite}
+  .ph .st.ok{background:rgba(21,128,61,.85)}
+  .ph .st.bad{background:rgba(192,57,43,.9)}
+  .syncnote{font-size:12px;color:var(--ink3);margin:6px 2px 0;text-align:right}
   .empty{text-align:center;color:var(--ink3);padding:30px 10px}
   .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}
   .tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 15px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -394,6 +405,7 @@
       <div id="calGrid"></div>
       <div id="calList" class="hidden"></div>
       <div class="legend" id="legend"></div>
+      <div class="syncnote" id="syncNote"></div>
     </div>
 
     <!-- Actual -->
@@ -482,8 +494,9 @@
 
 <div id="modalRoot"></div>
 <div id="toast" class="hidden"></div>
+<div id="topbar"></div>
 <div id="busy" class="hidden"><div class="spin"></div><div class="msg" id="busyMsg">Memuat…</div></div>
-<input type="file" id="photoPicker" accept="image/*" class="hidden">
+<input type="file" id="photoPicker" accept="image/*" multiple class="hidden">
 
 <script>
 (function(){
@@ -505,7 +518,7 @@ var S = {
   token: null, user: null, areas: [], today: isoToday(),
   view: 'kalender', ym: null, area: '', calMode: 'grid', metrics: [],
   fBrand: '', fStatus: '', fQ: '', colorBy: 'status', dYm: null, dBrand: '', dEvents: [],
-  events: [], range: null,
+  events: [], range: null, all: [], win: null, loadedAt: 0,
   actTab: 'due', actArea: '', actEvents: [],
   thumbCache: {}
 };
@@ -656,6 +669,77 @@ function api(action, data, opts){
   return attempt(1);
 }
 
+/* ================= DATA CACHE ================= */
+/* Semua event dalam rentang ±beberapa bulan dimuat sekali, disimpan di perangkat, lalu diperbarui diam-diam
+   di latar. Pindah menu, ganti bulan, dan buka detail tidak menunggu server lagi. */
+var WIN_BACK = 200, WIN_FWD = 120, STALE_MS = 60 * 1000, CACHE_VER = 2;
+var bgN = 0;
+function bg(on){ bgN = Math.max(0, bgN + (on ? 1 : -1)); $('topbar').classList.toggle('on', bgN > 0); }
+function cacheKey(){ return 'r3cache_' + (S.user ? S.user.username : ''); }
+function saveCache(){
+  try { localStorage.setItem(cacheKey(), JSON.stringify({ v: CACHE_VER, all: S.all, win: S.win, at: S.loadedAt, metrics: S.metrics, today: S.today })); }
+  catch(e) { try { localStorage.removeItem(cacheKey()); } catch(x) {} }
+}
+function loadCache(){
+  try {
+    var c = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
+    if (c && c.v === CACHE_VER && c.win) { S.all = c.all || []; S.win = c.win; S.loadedAt = 0; if (c.metrics) S.metrics = c.metrics; return true; }
+  } catch(e) {}
+  return false;
+}
+function clearCaches(){
+  try { Object.keys(localStorage).forEach(function(k){ if (k.indexOf('r3cache_') === 0) localStorage.removeItem(k); }); } catch(e) {}
+}
+function overlaps(ev, from, to){ return ev.tgl_mulai <= to && (ev.tgl_selesai || ev.tgl_mulai) >= from; }
+function covers(from, to){ return !!S.win && S.win.from <= from && S.win.to >= to; }
+var inflight = null;
+function fetchWindow(from, to){
+  if (inflight && inflight.from <= from && inflight.to >= to) return inflight.p;
+  bg(true);
+  var p = api('events', { from: from, to: to }, { retry: 3 }).then(function(res){
+    S.today = res.today || S.today;
+    if (res.metrics) S.metrics = res.metrics;
+    S.all = S.all.filter(function(ev){ return !overlaps(ev, from, to); }).concat(res.events || []);
+    S.win = S.win ? { from: S.win.from < from ? S.win.from : from, to: S.win.to > to ? S.win.to : to } : { from: from, to: to };
+    S.loadedAt = Date.now();
+    saveCache();
+    return true;
+  }).then(function(v){ bg(false); if (inflight && inflight.p === p) inflight = null; return v; },
+          function(e){ bg(false); if (inflight && inflight.p === p) inflight = null; throw e; });
+  inflight = { from: from, to: to, p: p };
+  return p;
+}
+/* Pastikan rentang tersedia. had = data sudah bisa ditampilkan sekarang; fresh = janji data terbaru (atau null). */
+function ensureData(from, to, force){
+  if (!covers(from, to)) {
+    var f = S.win && S.win.from < from ? S.win.from : from, t = S.win && S.win.to > to ? S.win.to : to;
+    // Jangan menyambung rentang yang terlalu jauh: ambil yang diminta saja bila jaraknya lebih dari setahun.
+    if (S.win && (Math.abs(parseIso(t) - parseIso(f)) > 400 * 864e5)) { f = from; t = to; S.win = null; }
+    return { had: false, fresh: fetchWindow(f, t) };
+  }
+  if (force || Date.now() - S.loadedAt > STALE_MS) return { had: true, fresh: fetchWindow(S.win.from, S.win.to) };
+  return { had: true, fresh: null };
+}
+function defaultWindow(){ var t = isoToday(); return { from: addDays(t, -WIN_BACK), to: addDays(t, WIN_FWD) }; }
+function findEvent(id){ for (var i = 0; i < S.all.length; i++) if (S.all[i].event_id === id) return S.all[i]; return null; }
+function syncNote(){
+  var n = $('syncNote'); if (!n) return;
+  n.textContent = S.loadedAt ? 'Diperbarui ' + new Date(S.loadedAt).toTimeString().slice(0, 5) : (S.all.length ? 'Menampilkan data tersimpan, sedang memperbarui…' : '');
+}
+/* Tampilkan ulang menu yang sedang dibuka dari data di perangkat (tanpa server). */
+function renderView(){
+  if (S.view === 'kalender') { S.events = S.all.filter(function(ev){ return S.range && overlaps(ev, S.range.from, S.range.to); });
+    fillBrandSelect($('brandFilter'), S.events, S.fBrand); renderCal(); syncNote(); }
+  else if (S.view === 'actual') { deriveActual(); renderActualList(); }
+  else if (S.view === 'dash') { deriveDash(); renderDash(); }
+}
+function useData(from, to, onFirstLoad){
+  var d = ensureData(from, to);
+  if (!d.had && onFirstLoad) onFirstLoad();
+  if (d.fresh) d.fresh.then(function(){ renderView(); })
+    .catch(function(err){ if (err.code !== 'AUTH') toast((d.had ? 'Belum bisa memperbarui: ' : '') + err.message, true); renderView(); });
+}
+
 /* ================= LOGIN ================= */
 $('eyeBtn').addEventListener('click', function(){
   var p = $('lgPass'), show = p.type === 'password';
@@ -681,7 +765,9 @@ $('loginForm').addEventListener('submit', function(e){
 });
 
 function logout(silent){
+  try { localStorage.removeItem(cacheKey()); } catch(e) {}
   S.token = null; S.user = null; store(TOKEN_KEY, null);
+  S.all = []; S.win = null; S.loadedAt = 0; S.events = []; S.dEvents = []; S.actEvents = []; S.thumbCache = {};
   closeModal();
   closeSide(); closeUserMenu();
   $('app').classList.add('hidden'); $('login').classList.remove('hidden');
@@ -770,7 +856,11 @@ function startApp(user, areas, metrics){
   renderLegend();
 
   var now = parseIso(isoToday()); S.ym = { y: now.getFullYear(), m: now.getMonth() };
-  go(user.role === 'AREA' ? 'kalender' : 'kalender');
+  S.all = []; S.win = null; S.loadedAt = 0;
+  loadCache();
+  var w = defaultWindow();
+  if (!covers(w.from, w.to)) S.win = null;   // data lama di perangkat tidak cocok, muat ulang penuh
+  go('kalender');
 }
 
 /* ================= NAVIGASI ================= */
@@ -875,17 +965,14 @@ function loadMonth(){
   $('monthLbl').textContent = BULAN[S.ym.m] + ' ' + S.ym.y;
   var r = monthGridRange();
   S.range = r;
-  renderCal(); // tampilkan grid kosong dulu
-  busy(true, 'Memuat kalender…');
-  api('events', { from: r.from, to: r.to }, { retry: 3 }).then(function(res){
-    S.today = res.today || S.today;
-    S.events = res.events || [];
-    if (res.metrics) S.metrics = res.metrics;
-    fillBrandSelect($('brandFilter'), S.events, S.fBrand);
-    renderCal();
-  }).catch(function(err){ if (err.code !== 'AUTH') toast(err.message, true); })
-    .then(function(){ busy(false); });
+  var w = defaultWindow();
+  var from = r.from < w.from ? r.from : w.from, to = r.to > w.to ? r.to : w.to;
+  if (covers(r.from, r.to)) { from = r.from; to = r.to; }
+  renderView();
+  useData(from, to, function(){ $('calGrid').classList.add('loading'); if (S.calMode === 'list') $('calList').innerHTML = skeletonRows(4); });
+  if (S.win && covers(r.from, r.to)) $('calGrid').classList.remove('loading');
 }
+function skeletonRows(n){ var h = ''; for (var i = 0; i < n; i++) h += '<div class="skel skel-row"></div>'; return h; }
 
 function visibleEvents(){
   return S.events.filter(matchFilters);
@@ -895,6 +982,7 @@ function eventsOn(day, list){
 }
 
 function renderCal(){
+  if (S.win && S.range && covers(S.range.from, S.range.to)) $('calGrid').classList.remove('loading');
   var list = visibleEvents();
   $('calGrid').classList.toggle('hidden', S.calMode !== 'grid');
   $('calList').classList.toggle('hidden', S.calMode !== 'list');
@@ -971,6 +1059,8 @@ function openDay(day, evs){
 
 /* ================= DETAIL EVENT ================= */
 function openEvent(id){
+  var ev = findEvent(id);
+  if (ev) { renderEventDetail(ev); return; }
   busy(true, 'Memuat event…');
   api('event', { id: id }, { retry: 3 }).then(function(res){
     S.today = res.today || S.today;
@@ -1158,25 +1248,36 @@ function setStatus(ev, status){
             status === 'Approved' ? 'Approve plan event "' + ev.nama_event + '"?' :
             ev.status === 'Approved' ? 'Batalkan approval event "' + ev.nama_event + '"?' : 'Aktifkan lagi event "' + ev.nama_event + '"?';
   if (!confirm(msg)) return;
-  busy(true, 'Menyimpan…');
-  api('setStatus', { id: ev.event_id, status: status }).then(function(){
-    toast(status === 'Batal' ? 'Event dibatalkan.' : status === 'Approved' ? 'Plan di-approve.' : ev.status === 'Approved' ? 'Approval dibatalkan.' : 'Event aktif lagi.');
-    closeModal(); refreshCurrent();
-  }).catch(function(err){ toast(err.message, true); }).then(function(){ busy(false); });
+  var okMsg = status === 'Batal' ? 'Event dibatalkan.' : status === 'Approved' ? 'Plan di-approve.' : ev.status === 'Approved' ? 'Approval dibatalkan.' : 'Event aktif lagi.';
+  // Langsung tampil, server menyusul di latar. Kalau gagal, dikembalikan.
+  var cached = findEvent(ev.event_id), old = cached ? cached.status : ev.status;
+  if (cached) cached.status = status;
+  closeModal(); renderView(); toast(okMsg);
+  bg(true);
+  api('setStatus', { id: ev.event_id, status: status }, { retry: 2 }).then(function(){ saveCache(); })
+    .catch(function(err){
+      if (cached) cached.status = old; renderView();
+      if (err.code !== 'AUTH') toast('Gagal menyimpan status "' + ev.nama_event + '": ' + err.message, true);
+    }).then(function(){ bg(false); });
 }
 
 function deletePlan(ev){
   if (!confirm('Hapus event "' + ev.nama_event + '" dari kalender? Ini tidak bisa dibatalkan.')) return;
-  busy(true, 'Menghapus…');
-  api('deletePlan', { id: ev.event_id }).then(function(){
-    toast('Event dihapus.'); closeModal(); refreshCurrent();
-  }).catch(function(err){ toast(err.message, true); }).then(function(){ busy(false); });
+  var idx = S.all.findIndex(function(x){ return x.event_id === ev.event_id; }), removed = idx >= 0 ? S.all.splice(idx, 1)[0] : null;
+  closeModal(); renderView(); toast('Event dihapus.');
+  bg(true);
+  api('deletePlan', { id: ev.event_id }, { retry: 2 }).then(function(){ saveCache(); })
+    .catch(function(err){
+      if (removed) { S.all.push(removed); renderView(); }
+      if (err.code !== 'AUTH') toast('Gagal menghapus "' + ev.nama_event + '": ' + err.message, true);
+    }).then(function(){ bg(false); });
 }
 
 function refreshCurrent(){
-  if (S.view === 'kalender') loadMonth();
-  else if (S.view === 'actual') loadActualList();
-  else if (S.view === 'dash') loadDash();
+  renderView();
+  var w = S.win || defaultWindow();
+  fetchWindow(w.from, w.to).then(function(){ renderView(); })
+    .catch(function(err){ if (err.code !== 'AUTH') toast('Belum bisa memperbarui: ' + err.message, true); });
 }
 
 /* ================= MODAL ================= */
@@ -1211,15 +1312,17 @@ Array.prototype.forEach.call(document.querySelectorAll('#actTabs button'), funct
 });
 $('actArea').addEventListener('change', function(){ S.actArea = this.value; renderActualList(); });
 
+function actualRange(){ return { from: addDays(isoToday(), -180), to: addDays(isoToday(), 60) }; }
+function deriveActual(){
+  var r = actualRange();
+  S.actEvents = S.all.filter(function(ev){
+    return overlaps(ev, r.from, r.to) && ev.can_report && ev.status !== 'Batal' && (S.user.role !== 'AREA' || ev.area === S.user.area);
+  }).sort(function(a, b){ return a.tgl_mulai < b.tgl_mulai ? -1 : a.tgl_mulai > b.tgl_mulai ? 1 : 0; });
+}
 function loadActualList(){
-  var from = addDays(isoToday(), -180), to = addDays(isoToday(), 60);
-  busy(true, 'Memuat event…');
-  api('events', { from: from, to: to, area: S.user.role === 'AREA' ? S.user.area : '' }, { retry: 3 }).then(function(res){
-    S.today = res.today || S.today;
-    S.actEvents = (res.events || []).filter(function(ev){ return ev.can_report && ev.status !== 'Batal'; });
-    renderActualList();
-  }).catch(function(err){ if (err.code !== 'AUTH') toast(err.message, true); })
-    .then(function(){ busy(false); });
+  var r = actualRange(), w = defaultWindow();
+  renderView();
+  useData(r.from < w.from ? r.from : w.from, r.to > w.to ? r.to : w.to, function(){ $('actList').innerHTML = skeletonRows(4); });
 }
 
 function renderActualList(){
@@ -1244,9 +1347,7 @@ function renderActualList(){
   g.forEach(function(ev){
     box.appendChild(evRow(ev, function(){
       if (S.actTab === 'up') openEvent(ev.event_id);
-      else { busy(true, 'Memuat…');
-        api('event', { id: ev.event_id }, { retry: 3 }).then(function(res){ openActualForm(res.event); })
-          .catch(function(err){ toast(err.message, true); }).then(function(){ busy(false); }); }
+      else openActualForm(findEvent(ev.event_id) || ev);
     }));
   });
 }
@@ -1314,7 +1415,8 @@ function openActualForm(ev){
         ph.appendChild(el('button', {class: 'rm', type: 'button', 'aria-label': 'Hapus foto', text: '✕', onclick: function(e){
           e.stopPropagation(); slots[i] = { id: '', src: '', dataUrl: '' }; renderSlots(); }}));
       }
-      if (s.dataUrl && !s.id) ph.appendChild(el('span', {class: 'st', text: s.uploading ? 'mengunggah…' : 'belum terkirim'}));
+      if (s.dataUrl) ph.appendChild(el('span', {class: 'st' + (s.id ? ' ok' : s.failed ? ' bad' : ''),
+        text: s.id ? '✓ terkirim' : s.uploading ? 'mengunggah…' : s.failed ? 'gagal, ketuk Kirim' : 'menunggu'}));
       ph.addEventListener('click', function(){ pickPhoto(i); });
       grid.appendChild(ph);
     });
@@ -1325,19 +1427,40 @@ function openActualForm(ev){
       s.src = 'data:' + res.mime + ';base64,' + res.base64; S.thumbCache[s.id] = s.src; renderSlots();
     }).catch(function(){ if (sp.parentNode) sp.parentNode.removeChild(sp); });
   }
+  /* Foto langsung dikecilkan lalu diunggah di latar begitu dipilih, jadi saat menekan Kirim tinggal menyimpan. */
+  function startUpload(i){
+    var s = slots[i];
+    if (!s || s.id || !s.dataUrl || s.uploading) return s && s.promise;
+    s.uploading = true; s.failed = false; renderSlots(); bg(true);
+    var du = s.dataUrl;
+    s.promise = api('uploadPhoto', { event_id: ev.event_id, slot: i + 1, mime: du.slice(5, du.indexOf(';')), base64: du.slice(du.indexOf(',') + 1) }, { retry: 3 })
+      .then(function(res){ s.id = res.file_id; S.thumbCache[res.file_id] = s.src; })
+      .catch(function(e){ s.failed = true; if (e.code !== 'AUTH') throw e; })
+      .then(function(){ s.uploading = false; bg(false); if (slots[i] === s) renderSlots(); }, function(e){ s.uploading = false; bg(false); if (slots[i] === s) renderSlots(); throw e; });
+    s.promise.catch(function(){});
+    return s.promise;
+  }
   function pickPhoto(i){
     var inp = $('photoPicker');
     inp.value = '';
     inp.onchange = function(){
-      var f = inp.files && inp.files[0];
-      if (!f) return;
-      if (!/^image\//.test(f.type) && !/\.(jpe?g|png|heic|webp)$/i.test(f.name)) { toast('Pilih file foto.', true); return; }
-      busy(true, 'Mengecilkan foto…');
-      compressImage(f).then(function(dataUrl){
-        slots[i] = { id: '', src: dataUrl, dataUrl: dataUrl };
-        renderSlots();
-      }).catch(function(e){ toast(e.message || 'Foto tidak bisa dibaca. Coba foto lain.', true); })
-        .then(function(){ busy(false); });
+      var files = Array.prototype.slice.call(inp.files || []);
+      if (!files.length) return;
+      // Beberapa foto sekaligus: isi kotak yang dipilih lalu kotak kosong berikutnya.
+      var targets = [i];
+      for (var k = 0; k < slots.length && targets.length < files.length; k++) if (k !== i && !slots[k].id && !slots[k].dataUrl) targets.push(k);
+      files = files.slice(0, targets.length);
+      var bad = files.filter(function(f){ return !/^image\//.test(f.type) && !/\.(jpe?g|png|heic|webp)$/i.test(f.name); });
+      if (bad.length) { toast('Pilih file foto.', true); return; }
+      busy(true, files.length > 1 ? 'Mengecilkan ' + files.length + ' foto…' : 'Mengecilkan foto…');
+      var chain = Promise.resolve();
+      files.forEach(function(f, n){
+        chain = chain.then(function(){ return compressImage(f); }).then(function(dataUrl){
+          slots[targets[n]] = { id: '', src: dataUrl, dataUrl: dataUrl };
+          renderSlots(); startUpload(targets[n]);
+        }).catch(function(e){ toast(e.message || 'Foto tidak bisa dibaca. Coba foto lain.', true); });
+      });
+      chain.then(function(){ busy(false); });
     };
     inp.click();
   }
@@ -1354,19 +1477,10 @@ function openActualForm(ev){
     submit.disabled = true;
     var todo = [];
     slots.forEach(function(s, i){ if (!s.id && s.dataUrl) todo.push(i); });
-    var done = 0;
-    busy(true, todo.length ? 'Mengunggah foto 1 dari ' + todo.length + '…' : 'Menyimpan…');
-    var chain = Promise.resolve();
-    todo.forEach(function(i){
-      chain = chain.then(function(){
-        busyMsg('Mengunggah foto ' + (done + 1) + ' dari ' + todo.length + '…');
-        slots[i].uploading = true;
-        var du = slots[i].dataUrl;
-        return api('uploadPhoto', { event_id: ev.event_id, slot: i + 1, mime: du.slice(5, du.indexOf(';')), base64: du.slice(du.indexOf(',') + 1) }, { retry: 3 })
-          .then(function(res){ slots[i].id = res.file_id; slots[i].uploading = false; done++; S.thumbCache[res.file_id] = slots[i].src; })
-          .catch(function(e){ slots[i].uploading = false; throw e; });
-      });
-    });
+    busy(true, todo.length ? 'Menunggu ' + todo.length + ' foto selesai terkirim…' : 'Menyimpan…');
+    var done = slots.filter(function(s){ return s.id; }).length;
+    var chain = Promise.all(todo.map(function(i){ return slots[i].uploading ? slots[i].promise : startUpload(i); }))
+      .then(function(){ if (slots.some(function(s){ return s.dataUrl && !s.id; })) throw new Error('Ada foto yang gagal terkirim.'); });
     chain.then(function(){
       busyMsg('Menyimpan actual…');
       return api('submitActual', {
@@ -1385,7 +1499,8 @@ function openActualForm(ev){
       refreshCurrent();
     }).catch(function(e){
       if (e.code === 'AUTH') return;
-      err.textContent = e.message + (done ? ' (' + done + ' foto sudah terkirim, tekan tombol lagi untuk melanjutkan.)' : '');
+      var sent = slots.filter(function(x){ return x.id; }).length;
+      err.textContent = e.message + (sent ? ' (' + sent + ' foto sudah terkirim, tekan tombol lagi untuk melanjutkan.)' : '');
       renderSlots();
     }).then(function(){ busy(false); submit.disabled = false; });
   });
@@ -1858,6 +1973,7 @@ $('planForm').addEventListener('submit', function(e){
     });
   }).then(function(){
     toast(editing ? 'Perubahan tersimpan.' : ids.length > 1 ? ids.length + ' event tersimpan dalam satu pengajuan.' : 'Plan event tersimpan.');
+    S.loadedAt = 0; refreshCurrent();   // perbarui data di latar
     var d = parseIso(items[0].tgl_mulai); S.ym = { y: d.getFullYear(), m: d.getMonth() };
     var area = common.area;
     resetPlanForm();
@@ -1873,18 +1989,18 @@ $('dPrev').addEventListener('click', function(){ var d = new Date(S.dYm.y, S.dYm
 $('dNext').addEventListener('click', function(){ var d = new Date(S.dYm.y, S.dYm.m + 1, 1); S.dYm = {y: d.getFullYear(), m: d.getMonth()}; loadDash(); });
 $('dBrand').addEventListener('change', function(){ S.dBrand = this.value; renderDash(); });
 $('dCsv').addEventListener('click', function(){ downloadDashCsv(); });
+function dashRange(){ return { from: S.dYm.y + '-' + pad(S.dYm.m + 1) + '-01', to: isoOf(new Date(S.dYm.y, S.dYm.m + 1, 0)) }; }
+function deriveDash(){
+  var r = dashRange();
+  S.dEvents = S.all.filter(function(ev){ return ev.tgl_mulai >= r.from && ev.tgl_mulai <= r.to; });
+  fillBrandSelect($('dBrand'), S.dEvents, S.dBrand);
+}
 function loadDash(){
   if (!S.dYm) { var n = parseIso(isoToday()); S.dYm = {y: n.getFullYear(), m: n.getMonth()}; }
   $('dMonth').textContent = BULAN[S.dYm.m] + ' ' + S.dYm.y;
-  var from = S.dYm.y + '-' + pad(S.dYm.m + 1) + '-01', to = isoOf(new Date(S.dYm.y, S.dYm.m + 1, 0));
-  busy(true, 'Memuat ringkasan…');
-  api('events', { from: from, to: to }, { retry: 3 }).then(function(res){
-    S.today = res.today || S.today;
-    if (res.metrics) S.metrics = res.metrics;
-    S.dEvents = (res.events || []).filter(function(ev){ return ev.tgl_mulai >= from && ev.tgl_mulai <= to; });
-    fillBrandSelect($('dBrand'), S.dEvents, S.dBrand);
-    renderDash();
-  }).catch(function(err){ if (err.code !== 'AUTH') toast(err.message, true); }).then(function(){ busy(false); });
+  var r = dashRange(), w = defaultWindow();
+  renderView();
+  useData(r.from < w.from ? r.from : w.from, r.to > w.to ? r.to : w.to, function(){ $('dTable').innerHTML = '<tr><td>' + skeletonRows(3) + '</td></tr>'; });
 }
 function dashData(){
   var list = S.dEvents.filter(function(ev){ return !S.dBrand || (ev.brand || '').toUpperCase() === S.dBrand.toUpperCase(); });
@@ -1989,6 +2105,9 @@ function downloadDashCsv(){
     return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';'); }).join('\r\n');
   saveBlob(new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8'}), 'Ringkasan_' + BULAN[S.dYm.m] + '_' + S.dYm.y + (S.dBrand ? '_' + S.dBrand : '') + '.csv');
 }
+
+/* Untuk pengujian otomatis */
+window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, logout: logout };
 
 /* ================= START ================= */
 (function boot(){
