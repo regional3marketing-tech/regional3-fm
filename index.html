@@ -194,13 +194,13 @@
   .ev .m{font-size:13px;color:var(--ink2);margin-top:2px}
   .ev .r{margin-left:auto;text-align:right;flex:none}
   .badge{display:inline-block;font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;white-space:nowrap}
-  .b-plan{background:#eef2f6;color:#475569}
+  .b-plan{background:#dbeafe;color:#1d4ed8}
   .b-blitz{background:#fff1d6;color:#a35a00}
   .b-event{background:#e7f1ec;color:#1f5a43}
-  .b-run{background:#ccfbf1;color:#0f766e}
-  .b-wait{background:#fef3c7;color:#b45309}
-  .b-done{background:#dcfce7;color:var(--ok)}
-  .b-late{background:#fde8e6;color:var(--bad)}
+  .b-run{background:#fae8ff;color:#a21caf}
+  .b-wait{background:#facc15;color:#3f3300}
+  .b-done{background:#dcfce7;color:#16a34a}
+  .b-late{background:#fee2e2;color:#dc2626}
   .b-batal{background:#f1f5f9;color:#94a3b8;text-decoration:line-through}
   .filterbar{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}
   .filterbar select,.filterbar input{width:auto;min-height:40px;padding:7px 11px;background:#fff;font-size:14px}
@@ -661,10 +661,10 @@ function roleLabel(u){ return u.role === 'AREA' ? 'Area ' + u.area : u.role === 
 /* Status event (tanpa approval): Plan → Jalan → (Menunggu lapor sampai H+2) → Sudah lapor / Telat lapor */
 var STATES = [
   {k:'plan',  t:'Plan',           col:'#2563eb'},
-  {k:'run',   t:'Jalan',          col:'#0d9488'},
-  {k:'wait',  t:'Menunggu lapor', col:'#d97706'},
-  {k:'done',  t:'Sudah lapor',    col:'#15803d'},
-  {k:'late',  t:'Telat lapor',    col:'#c0392b'},
+  {k:'run',   t:'Jalan',          col:'#a21caf'},
+  {k:'wait',  t:'Menunggu lapor', col:'#facc15', fg:'#3f3300'},   // kuning terang: teks gelap supaya terbaca
+  {k:'done',  t:'Sudah lapor',    col:'#16a34a'},
+  {k:'late',  t:'Telat lapor',    col:'#dc2626'},
   {k:'batal', t:'Batal',          col:'#94a3b8'}
 ];
 var STATE_BY = {}; STATES.forEach(function(x){ STATE_BY[x.k] = x; });
@@ -679,7 +679,7 @@ function evState(ev){
   else if (S.today >= ev.tgl_mulai) k = 'run';
   else k = 'plan';
   var st = STATE_BY[k];
-  return {k: k, t: st.t, c: 'b-' + k, col: st.col};
+  return {k: k, t: st.t, c: 'b-' + k, col: st.col, fg: st.fg || '#fff'};
 }
 function pctOf(a, t){ return (t && a !== null && a !== undefined) ? Math.round(a / t * 100) : null; }
 function pctEl(p){ return p === null ? null : el('span', {class: 'pct ' + (p >= 100 ? 'ok' : p >= 80 ? 'lo' : 'bad'), text: p + '%'}); }
@@ -1213,7 +1213,7 @@ function renderGrid(list){
     evs.slice(0, 3).forEach(function(ev){
       var st = evState(ev);
       cell.appendChild(el('span', {class: 'chip' + (st.k === 'batal' ? ' batal' : '') + (st.k === 'done' ? ' done' : ''),
-        style: 'background:' + (S.colorBy === 'area' ? areaColor(ev.area) : st.col),
+        style: S.colorBy === 'area' ? 'background:' + areaColor(ev.area) : 'background:' + st.col + ';color:' + st.fg,
         title: ev.area + ' · ' + jenisOf(ev) + ' · ' + st.t + ': ' + ev.nama_event, text: (isBlitz(ev) ? '⚡ ' : '') + ev.nama_event}));
     });
     if (evs.length > 3) cell.appendChild(el('div', {class: 'more', text: '+' + (evs.length - 3) + ' lagi'}));
