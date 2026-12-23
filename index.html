@@ -257,6 +257,7 @@
   .kbox .ok{color:#15803d}.kbox .lo{color:#b45309}.kbox .bad{color:#c0392b}
   .dtable tr.grp td{font-weight:700}
   .dtable tr.sku td{color:var(--ink2);font-size:12.5px;background:#fbfcfb}
+  .dtable tr.none td{color:var(--ink3);font-style:italic}
   .dtable tr.sku td:first-child{padding-left:22px;background:#fbfcfb}
   .sec-t{font-size:12px;font-weight:800;color:#8a9bb0;text-transform:uppercase;letter-spacing:1.2px;margin:16px 0 8px}
   .dash-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
@@ -275,7 +276,7 @@
   .rank{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;box-shadow:var(--sh);padding:12px 14px;margin-bottom:8px}
   .rank .no{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:#eef2f6;color:#475569;flex:none}
   .rank .no.r1{background:#fde68a;color:#92400e}.rank .no.r2{background:#e2e8f0;color:#334155}.rank .no.r3{background:#fed7aa;color:#9a3412}
-  .rank .a{font-weight:800;min-width:96px}
+  .rank .a{font-weight:800;min-width:96px;max-width:46%}
   .rank .m{flex:1;min-width:0;font-size:13px;color:var(--ink2)}
   .rank .bar2{height:8px;border-radius:5px;background:#eef2f6;overflow:hidden;margin:4px 0 6px}
   .rank .bar2 i{display:block;height:100%;background:var(--g500)}
@@ -442,6 +443,7 @@
         <button class="btn ghost small" id="todayBtn">Hari ini</button>
         <span class="spacer"></span>
         <select id="areaFilter" aria-label="Filter area"></select>
+        <select id="rayonFilter" aria-label="Filter rayon"></select>
         <div class="seg" id="calMode">
           <button data-m="grid" class="on">Kalender</button><button data-m="list">Daftar</button>
         </div>
@@ -463,7 +465,7 @@
 
     <!-- Actual -->
     <div id="v-actual" class="view hidden">
-      <div class="calbar" id="actAreaBar"><select id="actArea" aria-label="Area"></select></div>
+      <div class="calbar" id="actAreaBar"><select id="actArea" aria-label="Area"></select><select id="actRayon" aria-label="Rayon"></select></div>
       <div class="tabs" id="actTabs">
         <button data-t="due" class="on">Perlu dilapor<b id="cDue"></b></button>
         <button data-t="up">Akan datang<b id="cUp"></b></button>
@@ -488,6 +490,7 @@
       </div>
       <div class="filterbar">
         <select id="tArea" aria-label="Filter area"></select>
+        <select id="tRayon" aria-label="Filter rayon"></select>
         <select id="tBrand" aria-label="Filter brand"></select>
         <select id="tJenis" aria-label="Filter jenis"><option value="">Event & Blitz</option><option value="Event">Event saja</option><option value="Blitz">Blitz saja</option></select>
       </div>
@@ -551,6 +554,7 @@
       </div>
       <div class="filterbar">
         <select id="dArea" aria-label="Filter area"></select>
+        <select id="dRayon" aria-label="Filter rayon"></select>
         <select id="dBrand" aria-label="Filter brand"></select>
         <select id="dJenis" aria-label="Filter jenis"><option value="">Event & Blitz</option><option value="Event">Event saja</option><option value="Blitz">Blitz saja</option></select>
       </div>
@@ -561,7 +565,12 @@
       <div class="tblwrap"><table class="dtable" id="dBrandTable"></table></div>
       <div class="sec-t">Ringkasan per area</div>
       <div class="tblwrap"><table class="dtable" id="dTable"></table></div>
-      <div class="sec-t" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Peringkat area
+      <div class="sec-t">Ringkasan per rayon <span id="dRayonNote" style="text-transform:none;letter-spacing:0;font-weight:600"></span></div>
+      <div class="tblwrap"><table class="dtable" id="dRayonTable"></table></div>
+      <div class="sec-t" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span id="rankTitle">Peringkat area</span>
+        <div class="seg" id="rankLevel" style="text-transform:none;letter-spacing:0">
+          <button data-l="area" class="on">Per area</button><button data-l="rayon">Per rayon</button>
+        </div>
         <div class="seg" id="rankBy" style="text-transform:none;letter-spacing:0">
           <button data-r="trial" class="on">Pencapaian trial</button><button data-r="lapor">Ketepatan lapor</button>
         </div>
@@ -569,7 +578,7 @@
       <div id="dRank"></div>
       <div class="sec-t">Detail event & blitz <span id="dDetCount" style="text-transform:none;letter-spacing:0;font-weight:600"></span></div>
       <div id="dDetail"></div>
-      <p class="hint" style="margin:10px 2px">*% Ach = total trial dibagi seluruh target trial periode ini (yang batal tidak dihitung). Target milik grup brand di plan; trial diisi per SKU dan dijumlahkan ke grupnya. Terlaksana = tanggal selesai sudah lewat. Event dihitung di periode tanggal mulainya. Ketuk grup atau SKU untuk memfilter, ketuk baris area untuk melihat kalendernya.</p>
+      <p class="hint" style="margin:10px 2px">*% Ach = total trial dibagi seluruh target trial periode ini (yang batal tidak dihitung). Target milik grup brand di plan; trial diisi per SKU dan dijumlahkan ke grupnya. Terlaksana = tanggal selesai sudah lewat. Event dihitung di periode tanggal mulainya. Ketuk grup atau SKU untuk memfilter. Ketuk baris area untuk melihat rayonnya, ketuk baris rayon untuk melihat kalendernya. Event lama yang belum dipilih rayonnya masuk "Belum diisi"; rayonnya dipilih saat Isi Actual.</p>
     </div>
 
     <!-- Akun -->
@@ -789,6 +798,70 @@ function matchBrand(ev, f){
   return !ev.actual || trialsOf(ev).some(function(x){ return bkey(skuOf(x.brand)) === bkey(v); });
 }
 
+/* ---------- Rayon: satu event = satu rayon, daftar dari tab Rayon (ikut area) ---------- */
+var RAYON_NONE = '__none';
+function rkey(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+function rayonsOf(area){ return (S.rayons || []).filter(function(r){ return !area || r.area === area; }).map(function(r){ return r.rayon; }); }
+function rayonName(area, txt){
+  var k = rkey(txt), hit = '';
+  if (k) (S.rayons || []).forEach(function(r){ if (!hit && r.area === area && rkey(r.rayon) === k) hit = r.rayon; });
+  return hit;
+}
+function rayonIdx(area, rayon){
+  var i = -1; (S.rayons || []).forEach(function(r, j){ if (i < 0 && r.area === area && r.rayon === rayon) i = j; });
+  return i < 0 ? 999 : i;
+}
+function rayonLabel(ev){ return ev && ev.rayon ? ev.rayon : 'Belum diisi'; }
+function areaRayon(ev){ return ev.area + (ev.rayon ? ' · ' + ev.rayon : ''); }
+/* Tebak rayon dari teks (label Rayon di PDF, lalu lokasi). Nama rayon yang sama dengan nama area dicoba paling akhir. */
+function guessRayon(area, texts){
+  var list = rayonsOf(area), al = (AREA_ALIAS[rkey(area)] || []).concat([rkey(area)]);
+  var first = texts[0] || '';
+  var exact = rayonName(area, first); if (exact) return exact;
+  var plain = list.filter(function(r){ return al.indexOf(rkey(r)) < 0; }), late = list.filter(function(r){ return al.indexOf(rkey(r)) >= 0; });
+  var hay = texts.join(' \n ').toLowerCase(), hit = '';
+  plain.concat(late).forEach(function(r){ if (!hit && new RegExp('\\b' + r.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(hay)) hit = r; });
+  return hit;
+}
+/* Pilihan rayon di form: hanya rayon milik area itu. */
+function fillRayonOptions(sel, area, cur){
+  sel.innerHTML = '';
+  sel.appendChild(el('option', {value: '', text: area ? 'Pilih rayon' : 'Pilih area dulu'}));
+  var list = rayonsOf(area);
+  if (cur && list.indexOf(cur) < 0) list = list.concat([cur]);
+  list.forEach(function(r){ sel.appendChild(el('option', {value: r, text: r})); });
+  sel.value = cur && list.indexOf(cur) >= 0 ? cur : '';
+  sel.disabled = !area;
+}
+/* Filter rayon: ikut area yang dipilih; tanpa area, rayon dikelompokkan per area. Nilai = "Area|Rayon". */
+function fillRayonFilter(sel, area, cur){
+  sel.innerHTML = '';
+  sel.appendChild(el('option', {value: '', text: 'Semua rayon'}));
+  var vals = [];
+  (area ? [area] : S.areas).forEach(function(a){
+    var rs = rayonsOf(a); if (!rs.length) return;
+    var box = area ? sel : el('optgroup', {label: a});
+    rs.forEach(function(r){ var v = a + '|' + r; vals.push(v); box.appendChild(el('option', {value: v, text: r})); });
+    if (!area) sel.appendChild(box);
+  });
+  sel.appendChild(el('option', {value: RAYON_NONE, text: 'Rayon belum diisi'})); vals.push(RAYON_NONE);
+  var v = vals.indexOf(cur) >= 0 ? cur : '';
+  sel.value = v;
+  return v;
+}
+function rayonFilterLabel(f){ return !f ? '' : f === RAYON_NONE ? 'Rayon belum diisi' : 'Rayon ' + f.split('|')[1]; }
+function matchRayon(ev, f){
+  if (!f) return true;
+  if (f === RAYON_NONE) return !ev.rayon;
+  var p = f.split('|'); return ev.area === p[0] && ev.rayon === p[1];
+}
+function refillRayonFilters(){
+  S.fRayon = fillRayonFilter($('rayonFilter'), S.area, S.fRayon);
+  S.actRayon = fillRayonFilter($('actRayon'), S.actArea, S.actRayon);
+  S.dRayon = fillRayonFilter($('dRayon'), S.dArea, S.dRayon);
+  S.tRayon = fillRayonFilter($('tRayon'), S.tArea, S.tRayon);
+}
+
 var toastT;
 function toast(msg, bad){
   var t = $('toast'); t.textContent = msg; t.className = bad ? 'bad' : '';
@@ -958,7 +1031,7 @@ $('loginForm').addEventListener('submit', function(e){
     S.token = res.token; store(TOKEN_KEY, res.token, false);
     rememberUsername($('lgRemember').checked ? u : '');
     $('lgPass').value = '';
-    startApp(res.user, res.areas, res.metrics, res.brands);
+    startApp(res.user, res.areas, res.metrics, res.brands, null, res.rayons);
   }).catch(function(err){
     $('lgErr').textContent = err.message;
   }).then(function(){ $('lgBtn').disabled = false; $('lgBtnTxt').textContent = 'Sign In'; });
@@ -1022,16 +1095,16 @@ $('prPwForm').addEventListener('submit', function(e){
 
 function canEditRole(){ return S.user && (S.user.role === 'REGIONAL' || S.user.role === 'AREA'); }
 /* Data sesi (di tab ini saja) supaya muat ulang langsung menampilkan web tanpa menunggu server. */
-function saveBoot(user, areas, metrics, brands){
-  try { sessionStorage.setItem(BOOT_KEY, JSON.stringify({ user: user, areas: areas || [], metrics: metrics || [], brands: brands || [] })); } catch(e) {}
+function saveBoot(user, areas, metrics, brands, rayons){
+  try { sessionStorage.setItem(BOOT_KEY, JSON.stringify({ user: user, areas: areas || [], metrics: metrics || [], brands: brands || [], rayons: rayons || [] })); } catch(e) {}
 }
-function startApp(user, areas, metrics, brands, view){
-  S.user = user; S.areas = areas || []; S.metrics = metrics || []; S.brands = brands || [];
+function startApp(user, areas, metrics, brands, view, rayons){
+  S.user = user; S.areas = areas || []; S.metrics = metrics || []; S.brands = brands || []; S.rayons = rayons || [];
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   setUserHeader(user);
   $('navActual').classList.toggle('hidden', !canEditRole());
   $('navPlan').classList.toggle('hidden', !canEditRole());
-  saveBoot(user, areas, metrics, brands);
+  saveBoot(user, areas, metrics, brands, rayons);
   fillProfile(user);
 
   // Filter area kalender
@@ -1045,7 +1118,7 @@ function startApp(user, areas, metrics, brands, view){
   var aa = $('actArea'); aa.innerHTML = '';
   aa.appendChild(el('option', {value: '', text: 'Semua area'}));
   S.areas.forEach(function(a){ aa.appendChild(el('option', {value: a, text: a})); });
-  $('actAreaBar').classList.toggle('hidden', user.role !== 'REGIONAL');
+  aa.classList.toggle('hidden', user.role !== 'REGIONAL');   // akun Area: hanya pilihan rayon
   S.actArea = user.role === 'AREA' ? user.area : '';
   aa.value = S.actArea;
 
@@ -1065,6 +1138,9 @@ function startApp(user, areas, metrics, brands, view){
   S.areas.forEach(function(a){ pa.appendChild(el('option', {value: a, text: a})); });
   pa.disabled = user.role === 'AREA';   // akun Area hanya input untuk areanya sendiri
   if (user.role === 'AREA') pa.value = user.area;
+  S.fRayon = ''; S.actRayon = ''; S.dRayon = ''; S.tRayon = '';
+  refillRayonFilters();
+  itemRows().forEach(function(r){ var rs = r.querySelector('.i-rayon'); if (rs) fillRayonOptions(rs, pa.value, rs.value); });
 
   // Filter status
   var sf = $('statusFilter'); sf.innerHTML = '';
@@ -1124,7 +1200,8 @@ function go(v){
 $('prevM').addEventListener('click', function(){ shiftMonth(-1); });
 $('nextM').addEventListener('click', function(){ shiftMonth(1); });
 $('todayBtn').addEventListener('click', function(){ var d = parseIso(isoToday()); S.ym = {y: d.getFullYear(), m: d.getMonth()}; loadMonth(); });
-$('areaFilter').addEventListener('change', function(){ S.area = this.value; renderCal(); });
+$('areaFilter').addEventListener('change', function(){ S.area = this.value; S.fRayon = fillRayonFilter($('rayonFilter'), S.area, S.fRayon); renderCal(); });
+$('rayonFilter').addEventListener('change', function(){ S.fRayon = this.value; renderCal(); });
 $('brandFilter').addEventListener('change', function(){ S.fBrand = this.value; renderCal(); });
 $('statusFilter').addEventListener('change', function(){ S.fStatus = this.value; renderCal(); });
 $('jenisFilter').addEventListener('change', function(){ S.fJenis = this.value; renderCal(); });
@@ -1157,11 +1234,12 @@ function fillBrandSelect(sel, list, cur){
 }
 function matchFilters(ev){
   if (S.area && ev.area !== S.area) return false;
+  if (!matchRayon(ev, S.fRayon)) return false;
   if (!matchBrand(ev, S.fBrand)) return false;
   if (S.fStatus && evState(ev).k !== S.fStatus) return false;
   if (S.fJenis && jenisOf(ev) !== S.fJenis) return false;
   if (S.fQ) {
-    var hay = [ev.nama_event, ev.lokasi, ev.brand, ev.no_dokumen, ev.pic, ev.area, jenisOf(ev)].join(' ').toLowerCase();
+    var hay = [ev.nama_event, ev.lokasi, ev.brand, ev.no_dokumen, ev.pic, ev.area, ev.rayon, jenisOf(ev)].join(' ').toLowerCase();
     if (hay.indexOf(S.fQ) < 0) return false;
   }
   return true;
@@ -1237,7 +1315,7 @@ function renderGrid(list){
 
 function evRow(ev, onClick){
   var st = evState(ev);
-  var meta = [ev.area, fmtRange(ev.tgl_mulai, ev.tgl_selesai)];
+  var meta = [areaRayon(ev), fmtRange(ev.tgl_mulai, ev.tgl_selesai)];
   if (ev.lokasi) meta.push(ev.lokasi);
   if (ev.brand) meta.push(groupOf(ev.brand));
   var right = [el('div', null, [isBlitz(ev) ? jenisBadge(ev) : '', isBlitz(ev) ? ' ' : '', el('span', {class: 'badge ' + st.c, text: st.t})])];
@@ -1329,6 +1407,7 @@ function renderEventDetail(ev){
   function add(k, v){ if (v === '' || v === null || v === undefined || (v.length === 0)) return; kv.appendChild(el('dt', {text: k}));
     kv.appendChild(el('dd', null, [typeof v === 'string' ? v : v])); }
   function ul(items){ return el('ul', {class: 'ulist'}, items.map(function(t){ return el('li', {text: t}); })); }
+  add('Rayon', rayonLabel(ev));
   add('Tanggal plan', fmtRange(ev.tgl_mulai, ev.tgl_selesai));
   add('Jam', ev.jam);
   add('Lokasi', ev.lokasi);
@@ -1509,9 +1588,6 @@ function openWaReport(ev){
 }
 
 /* ---------- Kolase foto untuk Report WA: 2 foto di atas, 3 di bawah, tanpa tulisan ---------- */
-function loadImg(src){
-  return new Promise(function(res, rej){ var im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ rej(new Error('Foto gagal dibuka.')); }; im.src = src; });
-}
 function drawCover(ctx, im, x, y, w, h){
   var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
   var sc = Math.max(w / iw, h / ih), sw = w / sc, sh = h / sc;
@@ -1750,7 +1826,8 @@ Array.prototype.forEach.call(document.querySelectorAll('#actTabs button'), funct
     renderActualList();
   });
 });
-$('actArea').addEventListener('change', function(){ S.actArea = this.value; renderActualList(); });
+$('actArea').addEventListener('change', function(){ S.actArea = this.value; S.actRayon = fillRayonFilter($('actRayon'), S.actArea, S.actRayon); renderActualList(); });
+$('actRayon').addEventListener('change', function(){ S.actRayon = this.value; renderActualList(); });
 
 function actualRange(){ return { from: addDays(isoToday(), -180), to: addDays(isoToday(), 60) }; }
 function deriveActual(){
@@ -1766,7 +1843,7 @@ function loadActualList(){
 }
 
 function renderActualList(){
-  var list = S.actEvents.filter(function(ev){ return !S.actArea || ev.area === S.actArea; });
+  var list = S.actEvents.filter(function(ev){ return (!S.actArea || ev.area === S.actArea) && matchRayon(ev, S.actRayon); });
   var groups = { due: [], up: [], done: [] };
   list.forEach(function(ev){
     if (ev.actual) groups.done.push(ev);
@@ -1806,6 +1883,9 @@ function openActualForm(ev){
     jenisBadge(ev), ' ',
     'Plan: ' + fmtRange(ev.tgl_mulai, ev.tgl_selesai) + (ev.brand ? ' · ' + groupOf(ev.brand) : '') + (ev.target_trial ? ' · Target trial ' + num(ev.target_trial) : '')
   ]));
+  /* Rayon: event baru sudah punya rayon dari plan; event lama dipilih di sini (wajib). */
+  var fRayon = el('select', {'aria-label': 'Rayon'}); fillRayonOptions(fRayon, ev.area, ev.rayon || '');
+  body.appendChild(el('label', {class: 'f'}, [el('span', null, ['Rayon ', el('i', {text: ev.rayon ? '' : '(belum diisi, wajib dipilih)'})]), fRayon]));
   body.appendChild(el('div', {class: 'acts', style: 'margin:0 0 12px;justify-content:flex-start'}, [
     el('button', {class: 'btn ghost small', type: 'button', onclick: function(){ openWaReport(findEvent(ev.event_id) || ev); }}, ['💬 Report WA']),
     el('button', {class: 'btn ghost small', type: 'button', onclick: function(){ closeModal(); openEvent(ev.event_id); }}, ['Lihat detail'])
@@ -1967,6 +2047,7 @@ function openActualForm(ev){
 
   submit.addEventListener('click', function(){
     err.textContent = '';
+    if (!fRayon.value) { err.textContent = 'Pilih rayon event ini dulu.'; fRayon.focus(); return; }
     var trials = readTrials();
     for (var ti = 0; ti < trials.length; ti++) {
       if (!trials[ti].brand) { err.textContent = 'Pilih SKU di setiap baris trial.'; return; }
@@ -1989,6 +2070,7 @@ function openActualForm(ev){
       busyMsg('Menyimpan actual…');
       return api('submitActual', {
         event_id: ev.event_id,
+        rayon: fRayon.value,
         trial_brand: trials.map(function(x){ return { brand: x.brand, trial: +x.trial }; }),
         attendance: fAtt.value.trim(),
         team_support: fTeam.value,
@@ -2160,6 +2242,7 @@ function parsePengajuan(lines, areaNames){
   var out = {}, all = lines.join('\n');
   out.area = pdfArea(pdfLabel(lines, ['Area']), areaNames) || pdfArea(pdfLabel(lines, ['Usulan Project']), areaNames)
     || pdfArea(pdfLabel(lines, ['Rayon']), areaNames) || pdfArea(pdfLabel(lines, ['Project Planner']), areaNames);
+  out.rayon = pdfLabel(lines, ['Rayon']);
   out.nama_event = pdfLabel(lines, ['Nama Project', 'Nama Event', 'Nama Program', 'Judul Event']);
   out.brand = pdfLabel(lines, ['Brand']);
   var tg = pdfDates(pdfLabel(lines, ['Tanggal Project', 'Tanggal Event', 'Tanggal Pelaksanaan', 'Tanggal', 'Periode', 'Waktu Pelaksanaan']));
@@ -2367,6 +2450,9 @@ function addItem(v, auto){
     return i;
   }
   var nama = inp('i-nama', {type: 'text', maxlength: '150', required: 'required'}, v.nama_event);
+  var ray = el('select', {class: 'i-rayon', 'aria-label': 'Rayon'}); fillRayonOptions(ray, $('pArea').value, v.rayon || '');
+  if (v.rayon && auto && ray.value) ray.classList.add('auto');
+  ray.addEventListener('change', function(){ this.classList.remove('auto'); });
   var lok = inp('i-lokasi', {type: 'text', maxlength: '150'}, v.lokasi);
   var jam = inp('i-jam', {type: 'text', maxlength: '40', placeholder: 'cth. 14.00 - 24.00'}, v.jam);
   var mulai = inp('i-mulai', {type: 'date', required: 'required'}, v.tgl_mulai);
@@ -2380,10 +2466,11 @@ function addItem(v, auto){
   var x = el('button', {type: 'button', class: 'x', text: 'Hapus', onclick: function(){ row.remove(); renumberItems(); updatePlanSum(); }});
   row.appendChild(el('div', {class: 'ihd'}, [el('span', {class: 'no'}), x]));
   row.appendChild(el('label', {class: 'f'}, [el('span', {class: 'i-nlbl', text: 'Nama event'}), nama]));
-  row.appendChild(el('div', {class: 'row2'}, [el('label', {class: 'f'}, [el('span', {text: 'Lokasi / venue'}), lok]),
+  row.appendChild(el('div', {class: 'row2'}, [el('label', {class: 'f'}, [el('span', {text: 'Rayon'}), ray]),
+    el('label', {class: 'f'}, [el('span', {text: 'Lokasi / venue'}), lok])]));
+  row.appendChild(el('div', {class: 'row3'}, [el('label', {class: 'f'}, [el('span', {text: 'Tanggal mulai'}), mulai]),
+    el('label', {class: 'f'}, [el('span', {text: 'Tanggal selesai'}), sel]),
     el('label', {class: 'f'}, [el('span', null, ['Jam ', el('i', {text: '(opsional)'})]), jam])]));
-  row.appendChild(el('div', {class: 'row2'}, [el('label', {class: 'f'}, [el('span', {text: 'Tanggal mulai'}), mulai]),
-    el('label', {class: 'f'}, [el('span', {text: 'Tanggal selesai'}), sel])]));
   var mrow = el('div', {class: 'row3'}, [el('label', {class: 'f'}, [el('span', {text: 'Target trial'}), tgt]),
     el('label', {class: 'f'}, [el('span', {text: 'Budget (Rp)'}), bud])]);
   (S.metrics || []).forEach(function(m){
@@ -2414,7 +2501,7 @@ function readItems(){
     var q = function(c){ return r.querySelector('.' + c).value.trim(); };
     var tg = {};
     Array.prototype.forEach.call(r.querySelectorAll('.i-tgt'), function(i){ tg[i.getAttribute('data-k')] = i.value.trim(); });
-    return { nama_event: q('i-nama'), lokasi: q('i-lokasi'), jam: q('i-jam'), tgl_mulai: q('i-mulai'), tgl_selesai: q('i-selesai') || q('i-mulai'),
+    return { nama_event: q('i-nama'), rayon: q('i-rayon'), lokasi: q('i-lokasi'), jam: q('i-jam'), tgl_mulai: q('i-mulai'), tgl_selesai: q('i-selesai') || q('i-mulai'),
              target_trial: q('i-target'), budget: q('i-budget').replace(/\D/g, ''), targets: tg };
   });
 }
@@ -2445,20 +2532,24 @@ function clearAuto(){
 function fillFromPdf(r){
   var n = 0;
   function put(id, v){ if (v === null || v === undefined || v === '') return; $(id).value = v; $(id).classList.add('auto'); n++; }
-  if (r.area) { var ok = [].some.call($('pArea').options, function(o){ return o.value === r.area; }); if (ok) put('pArea', r.area); }
+  if (r.area && !$('pArea').disabled) { var ok = [].some.call($('pArea').options, function(o){ return o.value === r.area; }); if (ok) put('pArea', r.area); }
   if (r.brand) { fillGroupOptions($('pBrand'), r.brand); $('pBrand').classList.add('auto'); n++; }
   put('pDok', r.no_dokumen); put('pCatatan', r.catatan);
   if (r.pic) { setPics(String(r.pic).split(/\s*[,;\n]\s*/).filter(String)); [].forEach.call($('pPics').querySelectorAll('input'), function(i){ i.classList.add('auto'); }); n++; }
   var items = r.items && r.items.length ? r.items : [];
   if (items.length) {
     $('pItems').innerHTML = '';
-    items.forEach(function(it){ addItem(it, true); });
+    var area = $('pArea').value;
+    items.forEach(function(it){
+      var ry = area ? guessRayon(area, [r.rayon || '', it.lokasi || '', it.nama_event || '']) : '';
+      addItem(Object.assign({}, it, { rayon: ry }), true);
+    });
   }
   return { fields: n, events: items.length };
 }
 $('pAddItem').addEventListener('click', function(){
   var rows = readItems(), last = rows[rows.length - 1] || {};
-  var r = addItem({ nama_event: last.nama_event || '' });
+  var r = addItem({ nama_event: last.nama_event || '', rayon: last.rayon || '' });
   r.querySelector('.i-lokasi').focus();
 });
 $('pPdf').addEventListener('change', function(){
@@ -2482,6 +2573,10 @@ $('pPdf').addEventListener('change', function(){
   }).then(function(){ busy(false); });
 });
 PLAN_COMMON.forEach(function(id){ $(id).addEventListener('input', function(){ this.classList.remove('auto'); }); });
+$('pArea').addEventListener('change', function(){
+  var a = this.value;
+  itemRows().forEach(function(r){ var rs = r.querySelector('.i-rayon'); fillRayonOptions(rs, a, rayonName(a, rs.value)); });
+});
 
 function editPlan(ev){
   go('plan');
@@ -2492,7 +2587,7 @@ function editPlan(ev){
   $('pCatatan').value = ev.catatan; $('pPdf').value = '';
   $('pItems').innerHTML = '';
   setJenis(ev.jenis);
-  addItem({ nama_event: ev.nama_event, lokasi: ev.lokasi, jam: ev.jam, tgl_mulai: ev.tgl_mulai, tgl_selesai: ev.tgl_selesai || '',
+  addItem({ nama_event: ev.nama_event, rayon: ev.rayon || '', lokasi: ev.lokasi, jam: ev.jam, tgl_mulai: ev.tgl_mulai, tgl_selesai: ev.tgl_selesai || '',
             target_trial: ev.target_trial, budget: ev.budget, targets: ev.targets });
   clearAuto();
   $('pPdfNow').textContent = ev.has_pdf ? 'PDF sekarang: ' + ev.pdf_nama + '. Pilih file baru kalau mau mengganti.' : '';
@@ -2510,6 +2605,7 @@ $('planForm').addEventListener('submit', function(e){
   for (var i = 0; i < items.length; i++) {
     var lbl = items.length > 1 ? 'Event ' + (i + 1) + ': ' : '';
     if (!items[i].nama_event) { $('pErr').textContent = lbl + 'isi nama event.'; return; }
+    if (!items[i].rayon) { $('pErr').textContent = lbl + 'pilih rayon.'; return; }
     if (!items[i].tgl_mulai) { $('pErr').textContent = lbl + 'isi tanggal mulai.'; return; }
     if (items[i].tgl_selesai < items[i].tgl_mulai) { $('pErr').textContent = lbl + 'tanggal selesai tidak boleh sebelum tanggal mulai.'; return; }
   }
@@ -2573,7 +2669,16 @@ function onDashDate(){
 }
 $('dFrom').addEventListener('change', onDashDate);
 $('dTo').addEventListener('change', onDashDate);
-$('dArea').addEventListener('change', function(){ S.dArea = this.value; renderDash(); });
+$('dArea').addEventListener('change', function(){ S.dArea = this.value; S.dRayon = fillRayonFilter($('dRayon'), S.dArea, S.dRayon); renderDash(); });
+$('dRayon').addEventListener('change', function(){ S.dRayon = this.value; renderDash(); });
+S.rankLevel = 'area';
+Array.prototype.forEach.call(document.querySelectorAll('#rankLevel button'), function(b){
+  b.addEventListener('click', function(){
+    S.rankLevel = b.getAttribute('data-l');
+    Array.prototype.forEach.call(document.querySelectorAll('#rankLevel button'), function(x){ x.classList.toggle('on', x === b); });
+    renderRank();
+  });
+});
 $('dBrand').addEventListener('change', function(){ S.dBrand = this.value; renderDash(); });
 $('dJenis').addEventListener('change', function(){ S.dJenis = this.value; renderDash(); });
 $('dXlsx').addEventListener('click', function(){ downloadExcel(); });
@@ -2598,6 +2703,7 @@ function dashList(areaOnly, noBrand){
   var area = areaOnly || S.dArea;
   return S.dEvents.filter(function(ev){
     if (area && ev.area !== area) return false;
+    if (!matchRayon(ev, S.dRayon)) return false;
     if (!noBrand && !matchBrand(ev, S.dBrand)) return false;
     if (S.dJenis && jenisOf(ev) !== S.dJenis) return false;
     return true;
@@ -2641,17 +2747,21 @@ function brandData(list){
 }
 /* Terlaksana = tanggal selesai sudah lewat (sebelum hari ini) dan tidak batal. */
 function isDone(ev){ return ev.status !== 'Batal' && (ev.tgl_selesai || ev.tgl_mulai) < S.today; }
-function dashData(list){
+/* byRayon: baris per rayon (area + rayon; event tanpa rayon masuk "Belum diisi" di areanya). */
+function dashData(list, byRayon){
   list = list || dashList();
   var rows = {}, order = S.areas.slice();
   function blank(a){ var r = {area: a, n: 0, nEv: 0, nBl: 0, done: 0, doneEv: 0, doneBl: 0, lapor: 0, telat: 0, batal: 0, tgt: 0, tgtEv: 0, tgtBl: 0,
     act: 0, actEv: 0, actBl: 0, bud: 0, real: 0, realN: 0, biaya: 0, trialLapor: 0, mt: {}, ma: {}};
     (S.metrics || []).forEach(function(m){ r.mt[m.kode] = 0; r.ma[m.kode] = 0; }); return r; }
   var tot = blank('Total'), st = {};
+  tot.isTot = true; tot.rayon = '';
+  if (byRayon) order = [];
   list.forEach(function(ev){
-    if (!rows[ev.area]) { rows[ev.area] = blank(ev.area); if (order.indexOf(ev.area) < 0) order.push(ev.area); }
+    var key = byRayon ? ev.area + '|' + (ev.rayon || '') : ev.area;
+    if (!rows[key]) { rows[key] = blank(ev.area); rows[key].rayon = byRayon ? (ev.rayon || '') : ''; if (order.indexOf(key) < 0) order.push(key); }
     var k = evState(ev).k, bl = isBlitz(ev); st[k] = (st[k] || 0) + 1;
-    [rows[ev.area], tot].forEach(function(r){
+    [rows[key], tot].forEach(function(r){
       if (k === 'batal') { r.batal++; return; }
       var t = Number(ev.target_trial) || 0;
       r.n++; if (bl) { r.nBl++; r.tgtBl += t; } else { r.nEv++; r.tgtEv += t; }
@@ -2671,6 +2781,14 @@ function dashData(list){
       }
     });
   });
+  if (byRayon) {
+    var ai = function(a){ var i = S.areas.indexOf(a); return i < 0 ? 99 : i; };
+    order.sort(function(x, y){
+      var a = rows[x], b = rows[y];
+      return ai(a.area) - ai(b.area) || (a.rayon ? rayonIdx(a.area, a.rayon) : 9999) - (b.rayon ? rayonIdx(b.area, b.rayon) : 9999);
+    });
+    return { rows: order.map(function(k){ return rows[k]; }), tot: tot, st: st, count: list.length };
+  }
   var shown = S.dArea ? [S.dArea] : order;
   return { rows: shown.map(function(a){ return rows[a] || blank(a); }), tot: tot, st: st, count: list.length };
 }
@@ -2696,6 +2814,10 @@ function dashCols(){
     cols.push({h: m.nama + ' (act/target)', v: function(r){ return r.ma[m.kode] + ' / ' + r.mt[m.kode]; }, raw: true});
   });
   return cols;
+}
+function dashColsRayon(){
+  return [{h: 'Area', v: function(r){ return r.area; }},
+          {h: 'Rayon', v: function(r){ return r.isTot ? '' : (r.rayon || 'Belum diisi'); }}].concat(dashCols().slice(1));
 }
 function achCls(p){ return p === null || p === undefined ? '' : p >= 80 ? 'ok' : p >= 50 ? 'lo' : 'bad'; }
 function barEl(p){ var cls = p === null ? '' : p >= 80 ? '' : p >= 50 ? 'lo' : 'bad';
@@ -2764,15 +2886,44 @@ function renderDash(){
       return el('td', {text: cl.raw || !cl.f ? String(v) : cl.f(v)});
     }));
     if (!isTot) tr.addEventListener('click', function(){
-      S.area = r.area; $('areaFilter').value = r.area; S.fBrand = S.dBrand; S.fJenis = S.dJenis; $('jenisFilter').value = S.dJenis;
-      var d0 = parseIso(dashRange().from); S.ym = {y: d0.getFullYear(), m: d0.getMonth()};
-      S.calMode = 'list';
-      Array.prototype.forEach.call(document.querySelectorAll('#calMode button'), function(x){ x.classList.toggle('on', x.getAttribute('data-m') === 'list'); });
-      go('kalender');
+      // Ketuk area: tampilkan rayon area itu (filter area di dashboard).
+      S.dArea = r.area; $('dArea').value = r.area; S.dRayon = fillRayonFilter($('dRayon'), S.dArea, '');
+      renderDash();
+      var rt = $('dRayonTable'); if (rt && rt.scrollIntoView) try { rt.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch (e) {}
     });
     tb.appendChild(tr);
   });
   t.appendChild(tb);
+
+  // Per rayon
+  var dr = dashData(list, true), rcols = dashColsRayon();
+  var rt = $('dRayonTable'); rt.innerHTML = '';
+  $('dRayonNote').textContent = S.dArea ? '(area ' + S.dArea + ')' : '';
+  rt.appendChild(el('thead', null, [el('tr', null, rcols.map(function(cl){ return el('th', {text: cl.h}); }))]));
+  var rb = el('tbody');
+  dr.rows.concat(dr.rows.length > 1 ? [dr.tot] : []).forEach(function(r){
+    var isTot = r === dr.tot;
+    var tr = el('tr', {class: isTot ? 'tot' : (r.rayon ? '' : 'none')}, rcols.map(function(cl){
+      var v = cl.v(r);
+      if (cl.pct) return el('td', null, [v === null ? '-' : pctEl(v)]);
+      return el('td', {text: cl.raw || !cl.f ? String(v) : cl.f(v)});
+    }));
+    if (!isTot) tr.addEventListener('click', function(){
+      S.area = r.area; $('areaFilter').value = r.area;
+      S.fRayon = fillRayonFilter($('rayonFilter'), r.area, r.rayon ? r.area + '|' + r.rayon : RAYON_NONE);
+      S.fBrand = S.dBrand; S.fJenis = S.dJenis; $('jenisFilter').value = S.dJenis;
+      // Buka bulan event pertama rayon itu di periode ini.
+      var first = list.filter(function(ev){ return ev.area === r.area && (ev.rayon || '') === (r.rayon || ''); })
+        .map(function(ev){ return ev.tgl_mulai; }).sort()[0] || dashRange().from;
+      var d0 = parseIso(first); S.ym = {y: d0.getFullYear(), m: d0.getMonth()};
+      S.calMode = 'list';
+      Array.prototype.forEach.call(document.querySelectorAll('#calMode button'), function(x){ x.classList.toggle('on', x.getAttribute('data-m') === 'list'); });
+      go('kalender');
+    });
+    rb.appendChild(tr);
+  });
+  if (!dr.rows.length) rb.appendChild(el('tr', null, [el('td', {colspan: String(rcols.length), class: 'hint', text: 'Belum ada event atau blitz di periode ini.'})]));
+  rt.appendChild(rb);
   renderRank();
 
   // Detail event
@@ -2843,7 +2994,7 @@ function buildWorkbook(ExcelJS, info){
     return { next: first + rows.length + (totRow ? 1 : 0) + 1, head: at, last: first + rows.length - 1 };
   }
   var sub = ['Periode: ' + periodLabel(r) + ' (' + r.from + ' s.d. ' + r.to + ')',
-             'Cakupan: ' + sc.label + (S.dBrand ? ' | Brand: ' + filterLabel(S.dBrand) : '') + (S.dJenis ? ' | ' + S.dJenis + ' saja' : ''),
+             'Cakupan: ' + sc.label + (S.dRayon ? ' | ' + rayonFilterLabel(S.dRayon) : '') + (S.dBrand ? ' | Brand: ' + filterLabel(S.dBrand) : '') + (S.dJenis ? ' | ' + S.dJenis + ' saja' : ''),
              'Dibuat: ' + info.dibuat + (info.oleh ? ' oleh ' + info.oleh : '')];
   var d = dashData(list), bd = brandData(info.listAll || list);
 
@@ -2890,10 +3041,24 @@ function buildWorkbook(ExcelJS, info){
       {h: '% Ach*', w: 11, fmt: PCT}], ab);
   }
 
+  // 2b. Per rayon (semua akun; event tanpa rayon = "Belum diisi" supaya jumlahnya sama dengan per area)
+  var dr = dashData(list, true);
+  var wr = wb.addWorksheet('Per Rayon', { views: [{ showGridLines: false }] });
+  at = title(wr, 'Performa per Rayon', sub);
+  var rcols = [{h: 'Area', w: 14}, {h: 'Rayon', w: 16}, {h: 'Event', w: 10, fmt: NUM}, {h: 'Blitz', w: 10, fmt: NUM}, {h: 'Terlaksana', w: 12, fmt: NUM},
+    {h: 'Sudah lapor', w: 12, fmt: NUM}, {h: 'Telat lapor', w: 12, fmt: NUM}, {h: 'Target trial', w: 14, fmt: NUM}, {h: 'Trial event', w: 13, fmt: NUM},
+    {h: 'Trial blitz', w: 13, fmt: NUM}, {h: 'Total trial', w: 13, fmt: NUM}, {h: '% Ach*', w: 11, fmt: PCT}, {h: 'Budget plan', w: 16, fmt: RP},
+    {h: 'Realisasi', w: 16, fmt: RP}, {h: 'Cost per trial', w: 15, fmt: RP}];
+  function rayRow(x){ return [x.isTot ? 'Total' : x.area, x.isTot ? '' : (x.rayon || 'Belum diisi'), x.nEv, x.nBl, x.done, x.lapor, x.telat, x.tgt, x.actEv, x.actBl, x.act,
+    ratio(x.act, x.tgt), x.bud, x.realN ? x.real : null, costPerTrial(x.biaya, x.trialLapor)]; }
+  k = table(wr, at, 'Ringkasan per rayon', rcols, dr.rows.map(rayRow), dr.rows.length ? rayRow(dr.tot) : null);
+  wr.getCell(k.next, 1).value = 'Event lama yang rayonnya belum dipilih masuk baris "Belum diisi". Rayon dipilih saat Isi Actual.';
+  wr.getCell(k.next, 1).font = { italic: true, size: 9, color: { argb: 'FF64748B' } };
+
   // 3. Detail event
   var wd = wb.addWorksheet('Detail Event', { views: [{ state: 'frozen', ySplit: 1, xSplit: 3 }] });
   var dcols = [{h: 'Tanggal mulai', w: 13, fmt: DATE}, {h: 'Jenis', w: 8}, {h: 'Nama event / blitz', w: 34, wrap: true}, {h: 'Area', w: 12},
-    {h: 'Grup brand', w: 18}, {h: 'Tanggal selesai', w: 13, fmt: DATE}, {h: 'Jam', w: 13}, {h: 'Lokasi', w: 22, wrap: true}, {h: 'No. dokumen', w: 14},
+    {h: 'Rayon', w: 13}, {h: 'Grup brand', w: 18}, {h: 'Tanggal selesai', w: 13, fmt: DATE}, {h: 'Jam', w: 13}, {h: 'Lokasi', w: 22, wrap: true}, {h: 'No. dokumen', w: 14},
     {h: 'PIC', w: 22, wrap: true}, {h: 'Status', w: 14}, {h: 'Target trial', w: 12, fmt: NUM}, {h: 'Total trial', w: 12, fmt: NUM},
     {h: '% trial', w: 9, fmt: PCT}, {h: 'Trial per SKU', w: 28, wrap: true}, {h: 'Attendance', w: 12}, {h: 'Budget', w: 15, fmt: RP},
     {h: 'Realisasi', w: 15, fmt: RP}, {h: 'Biaya per trial', w: 14, fmt: RP}, {h: 'Tanggal jalan', w: 18}, {h: 'Material promosi', w: 30, wrap: true},
@@ -2903,7 +3068,7 @@ function buildWorkbook(ExcelJS, info){
   var drows = sorted.map(function(ev){
     var a = ev.actual || null, real = a ? a.realisasi_budget : null;
     var biaya = a ? (real !== null && real !== undefined ? real : ev.budget) : null;
-    var row = [dt(ev.tgl_mulai), jenisOf(ev), ev.nama_event, ev.area, groupOf(ev.brand), dt(ev.tgl_selesai), ev.jam, ev.lokasi, ev.no_dokumen,
+    var row = [dt(ev.tgl_mulai), jenisOf(ev), ev.nama_event, ev.area, rayonLabel(ev), groupOf(ev.brand), dt(ev.tgl_selesai), ev.jam, ev.lokasi, ev.no_dokumen,
       (ev.pics && ev.pics.length ? ev.pics : [ev.pic]).filter(Boolean).join('\n'), evState(ev).t, ev.target_trial || null, a ? a.actual_trial : null,
       a ? ratio(a.actual_trial, ev.target_trial) : null, trialsOf(ev).map(function(x){ return skuOf(x.brand) + ' : ' + x.trial; }).join('\n'),
       a ? a.attendance : '', ev.budget || null, real === null || real === undefined ? null : real, a ? costPerTrial(biaya, a.actual_trial) : null,
@@ -2921,14 +3086,14 @@ function buildWorkbook(ExcelJS, info){
   var wt = wb.addWorksheet('Trial per SKU', { views: [{ state: 'frozen', ySplit: 1 }] });
   var trows = [];
   sorted.forEach(function(ev){ if (ev.status === 'Batal') return; trialsOf(ev).forEach(function(x){
-    trows.push([dt(ev.actual.tgl_jalan_mulai || ev.tgl_mulai), jenisOf(ev), ev.area, ev.nama_event, groupOf(ev.brand), groupOf(x.brand), skuOf(x.brand), Number(x.trial) || 0]); }); });
-  var tk = table(wt, 1, null, [{h: 'Tanggal jalan', w: 13, fmt: DATE}, {h: 'Jenis', w: 8}, {h: 'Area', w: 12}, {h: 'Nama event / blitz', w: 34, wrap: true},
+    trows.push([dt(ev.actual.tgl_jalan_mulai || ev.tgl_mulai), jenisOf(ev), ev.area, rayonLabel(ev), ev.nama_event, groupOf(ev.brand), groupOf(x.brand), skuOf(x.brand), Number(x.trial) || 0]); }); });
+  var tk = table(wt, 1, null, [{h: 'Tanggal jalan', w: 13, fmt: DATE}, {h: 'Jenis', w: 8}, {h: 'Area', w: 12}, {h: 'Rayon', w: 13}, {h: 'Nama event / blitz', w: 34, wrap: true},
     {h: 'Grup brand plan', w: 20}, {h: 'Grup brand trial', w: 20}, {h: 'SKU', w: 24}, {h: 'Trial (head)', w: 12, fmt: NUM}], trows);
-  wt.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, tk.last), column: 8 } };
+  wt.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, tk.last), column: 9 } };
   return wb;
 }
 function excelFileName(sc, r){
-  return ('Rekap_Trial_' + sc.label + '_' + r.from + '_sd_' + r.to + (S.dBrand ? '_' + filterLabel(S.dBrand) : '') + (S.dJenis ? '_' + S.dJenis : ''))
+  return ('Rekap_Trial_' + sc.label + (S.dRayon ? '_' + rayonFilterLabel(S.dRayon) : '') + '_' + r.from + '_sd_' + r.to + (S.dBrand ? '_' + filterLabel(S.dBrand) : '') + (S.dJenis ? '_' + S.dJenis : ''))
     .replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '.xlsx';
 }
 function downloadExcel(){
@@ -2974,7 +3139,8 @@ function onTelatDate(){
 }
 $('tFrom').addEventListener('change', onTelatDate);
 $('tTo').addEventListener('change', onTelatDate);
-$('tArea').addEventListener('change', function(){ S.tArea = this.value; renderTelat(); });
+$('tArea').addEventListener('change', function(){ S.tArea = this.value; S.tRayon = fillRayonFilter($('tRayon'), S.tArea, S.tRayon); renderTelat(); });
+$('tRayon').addEventListener('change', function(){ S.tRayon = this.value; renderTelat(); });
 $('tBrand').addEventListener('change', function(){ S.tBrand = this.value; renderTelat(); });
 $('tJenis').addEventListener('change', function(){ S.tJenis = this.value; renderTelat(); });
 $('tXlsx').addEventListener('click', function(){ downloadTelatExcel(); });
@@ -2996,6 +3162,7 @@ function telatList(areaOnly){
   var area = areaOnly || S.tArea;
   return S.tEvents.filter(function(ev){
     if (area && ev.area !== area) return false;
+    if (!matchRayon(ev, S.tRayon)) return false;
     if (!matchBrand(ev, S.tBrand)) return false;
     if (S.tJenis && jenisOf(ev) !== S.tJenis) return false;
     return true;
@@ -3003,7 +3170,7 @@ function telatList(areaOnly){
 }
 function telatRow(ev){
   var dl = daysLate(ev);
-  var meta = [ev.area, fmtRange(ev.tgl_mulai, ev.tgl_selesai)];
+  var meta = [areaRayon(ev), fmtRange(ev.tgl_mulai, ev.tgl_selesai)];
   if (ev.brand) meta.push(groupOf(ev.brand));
   var pic = (ev.pics && ev.pics.length ? ev.pics.join(', ') : ev.pic);
   return el('div', {class: 'ev', onclick: function(){ if (ev.can_report) openActualForm(findEvent(ev.event_id) || ev); else openEvent(ev.event_id); }}, [
@@ -3071,16 +3238,16 @@ function buildTelatWorkbook(ExcelJS, info){
     return ws;
   }
   var list = info.list, sub = ['Periode tanggal mulai: ' + periodLabel(info.range) + (S.tPreset === 'all' ? ' (semua yang telat)' : ''),
-    'Cakupan: ' + info.scopeLabel + (S.tBrand ? ' | Brand: ' + filterLabel(S.tBrand) : '') + (S.tJenis ? ' | ' + S.tJenis + ' saja' : '') +
+    'Cakupan: ' + info.scopeLabel + (S.tRayon ? ' | ' + rayonFilterLabel(S.tRayon) : '') + (S.tBrand ? ' | Brand: ' + filterLabel(S.tBrand) : '') + (S.tJenis ? ' | ' + S.tJenis + ' saja' : '') +
     ' | Telat = actual belum diisi lewat H+' + BATAS_LAPOR + ' setelah selesai',
     'Dibuat: ' + info.dibuat + (info.oleh ? ' oleh ' + info.oleh : '')];
   sheet('Telat Report', 'Telat Report - ' + info.scopeLabel, sub, [
-    {h: 'No', w: 5}, {h: 'Area', w: 12}, {h: 'Jenis', w: 8}, {h: 'Nama event / blitz', w: 34, wrap: true}, {h: 'Grup brand', w: 18},
+    {h: 'No', w: 5}, {h: 'Area', w: 12}, {h: 'Rayon', w: 13}, {h: 'Jenis', w: 8}, {h: 'Nama event / blitz', w: 34, wrap: true}, {h: 'Grup brand', w: 18},
     {h: 'Tanggal mulai', w: 13, fmt: DATE}, {h: 'Tanggal selesai', w: 13, fmt: DATE}, {h: 'Batas lapor', w: 13, fmt: DATE},
     {h: 'Telat (hari)', w: 11, fmt: NUM, late: true}, {h: 'PIC', w: 24, wrap: true}, {h: 'Lokasi', w: 22, wrap: true},
     {h: 'No. dokumen', w: 14}, {h: 'Target trial', w: 12, fmt: NUM}, {h: 'Diinput oleh', w: 14}
   ], list.map(function(ev, i){
-    return [i + 1, ev.area, jenisOf(ev), ev.nama_event, groupOf(ev.brand), dt(ev.tgl_mulai), dt(ev.tgl_selesai), dt(lateDeadline(ev)), daysLate(ev),
+    return [i + 1, ev.area, rayonLabel(ev), jenisOf(ev), ev.nama_event, groupOf(ev.brand), dt(ev.tgl_mulai), dt(ev.tgl_selesai), dt(lateDeadline(ev)), daysLate(ev),
       (ev.pics && ev.pics.length ? ev.pics : [ev.pic]).filter(Boolean).join('\n'), ev.lokasi, ev.no_dokumen, ev.target_trial || null, ev.dibuat_oleh];
   }));
   var by = {}, order = [];
@@ -3095,6 +3262,17 @@ function buildTelatWorkbook(ExcelJS, info){
     {h: 'Area', w: 16}, {h: 'Belum lapor', w: 12, fmt: NUM}, {h: 'Event', w: 10, fmt: NUM}, {h: 'Blitz', w: 10, fmt: NUM},
     {h: 'Target trial tertahan', w: 16, fmt: NUM}, {h: 'Telat paling lama (hari)', w: 18, fmt: NUM}
   ], order.map(function(a){ var r = by[a]; return [a, r.n, r.ev, r.bl, r.tgt, r.max]; }), order.length > 1 ? ['Total', tot.n, tot.ev, tot.bl, tot.tgt, tot.max] : null);
+  var rby = {}, rord = [];
+  list.forEach(function(ev){
+    var k = ev.area + '|' + (ev.rayon || '');
+    if (!rby[k]) { rby[k] = { area: ev.area, rayon: rayonLabel(ev), rk: ev.rayon ? rayonIdx(ev.area, ev.rayon) : 9999, n: 0, ev: 0, bl: 0, tgt: 0, max: 0 }; rord.push(k); }
+    var r = rby[k], d = daysLate(ev); r.n++; if (isBlitz(ev)) r.bl++; else r.ev++; r.tgt += Number(ev.target_trial) || 0; if (d > r.max) r.max = d;
+  });
+  rord.sort(function(a, b){ var x = rby[a], y = rby[b]; return (S.areas.indexOf(x.area) - S.areas.indexOf(y.area)) || (x.rk - y.rk); });
+  sheet('Per Rayon', 'Telat Report per Rayon', sub, [
+    {h: 'Area', w: 14}, {h: 'Rayon', w: 16}, {h: 'Belum lapor', w: 12, fmt: NUM}, {h: 'Event', w: 10, fmt: NUM}, {h: 'Blitz', w: 10, fmt: NUM},
+    {h: 'Target trial tertahan', w: 16, fmt: NUM}, {h: 'Telat paling lama (hari)', w: 18, fmt: NUM}
+  ], rord.map(function(k){ var r = rby[k]; return [r.area, r.rayon, r.n, r.ev, r.bl, r.tgt, r.max]; }), rord.length > 1 ? ['Total', '', tot.n, tot.ev, tot.bl, tot.tgt, tot.max] : null);
   return wb;
 }
 function downloadTelatExcel(){
@@ -3109,7 +3287,7 @@ function downloadTelatExcel(){
     return buildTelatWorkbook(ExcelJS, { list: list, range: r, scopeLabel: label, oleh: S.user ? (S.user.nama || S.user.username) : '',
       dibuat: now.getDate() + ' ' + BLN[now.getMonth()] + ' ' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) }).xlsx.writeBuffer();
   }).then(function(buf){
-    var name = ('Telat_Report_' + label + '_' + S.today + (S.tBrand ? '_' + filterLabel(S.tBrand) : '') + (S.tJenis ? '_' + S.tJenis : '')).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '.xlsx';
+    var name = ('Telat_Report_' + label + (S.tRayon ? '_' + rayonFilterLabel(S.tRayon) : '') + '_' + S.today + (S.tBrand ? '_' + filterLabel(S.tBrand) : '') + (S.tJenis ? '_' + S.tJenis : '')).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '.xlsx';
     saveBlob(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name);
     toast('Excel Telat Report diunduh' + (S.user.role === 'AREA' ? ' (khusus area ' + area + ').' : '.'));
   }).catch(function(err){ toast(err.message || 'Excel gagal dibuat.', true); })
@@ -3160,7 +3338,7 @@ function buildEventPdf(JsPDF, ev, metrics, photos, info){
     ['No. dokumen', ev.no_dokumen], ['Jam', ev.jam],
     ['Lokasi', ev.lokasi], ['PIC', (ev.pics && ev.pics.length ? ev.pics.join(', ') : ev.pic)],
     ['Tanggal plan', fmtRange(ev.tgl_mulai, ev.tgl_selesai)], ['Tanggal jalan', a ? fmtRange(a.tgl_jalan_mulai, a.tgl_jalan_selesai) : '-'],
-    ['Attendance', a ? a.attendance : '-'], ['', ''],
+    ['Attendance', a ? a.attendance : '-'], ['Rayon', rayonLabel(ev)],
     ['Dilapor oleh', a ? a.dilapor_oleh : '-'], ['Dilapor pada', a && a.dilapor_pada ? String(a.dilapor_pada).slice(0, 16) : '-']
   ];
   doc.setFontSize(9.5);
@@ -3292,13 +3470,19 @@ Array.prototype.forEach.call(document.querySelectorAll('#rankBy button'), functi
   });
 });
 /* Lapor tepat waktu = actual dikirim paling lambat H+2 setelah event selesai. */
-function rankData(){
+function rankData(level){
+  level = level || S.rankLevel || 'area';
   var list = dashList();
   var by = {};
-  (S.dArea ? [S.dArea] : S.areas).forEach(function(a){ by[a] = { area: a, n: 0, act: 0, tgt: 0, due: 0, onTime: 0, late: 0 }; });
+  function blank(a, ry){ return { area: a, rayon: ry, label: level === 'rayon' ? (ry || 'Belum diisi') + ' (' + a + ')' : a, n: 0, act: 0, tgt: 0, due: 0, onTime: 0, late: 0 }; }
+  (S.dArea ? [S.dArea] : S.areas).forEach(function(a){
+    if (level !== 'rayon') { by[a] = blank(a); return; }
+    rayonsOf(a).forEach(function(ry){ if (matchRayon({area: a, rayon: ry}, S.dRayon)) by[a + '|' + ry] = blank(a, ry); });
+  });
   list.forEach(function(ev){
     if (ev.status === 'Batal') return;
-    var r = by[ev.area] || (by[ev.area] = { area: ev.area, n: 0, act: 0, tgt: 0, due: 0, onTime: 0, late: 0 });
+    var key = level === 'rayon' ? ev.area + '|' + (ev.rayon || '') : ev.area;
+    var r = by[key] || (by[key] = blank(ev.area, level === 'rayon' ? (ev.rayon || '') : undefined));
     r.n++;
     var deadline = addDays(ev.tgl_selesai || ev.tgl_mulai, BATAS_LAPOR);
     r.tgt += Number(ev.target_trial) || 0;   // % Ach dari seluruh target periode
@@ -3319,6 +3503,7 @@ function rankData(){
 function renderRank(){
   var box = $('dRank'); if (!box) return;
   box.innerHTML = '';
+  if ($('rankTitle')) $('rankTitle').textContent = S.rankLevel === 'rayon' ? 'Peringkat rayon' : 'Peringkat area';
   var rows = rankData();
   var key = S.rankBy === 'lapor' ? 'laporPct' : 'trialPct', other = key === 'trialPct' ? 'laporPct' : 'trialPct';
   rows.sort(function(a, b){
@@ -3342,7 +3527,7 @@ function renderRank(){
       : (r.trialPct === null ? 'Trial: belum ada actual' : 'Trial ' + r.trialPct + '%') + ' · ' + r.n + ' event';
     box.appendChild(el('div', {class: 'rank'}, [
       el('span', {class: 'no' + (shown === 1 ? ' r1' : shown === 2 ? ' r2' : shown === 3 ? ' r3' : ''), text: String(shown)}),
-      el('span', {class: 'a', text: r.area}),
+      el('span', {class: 'a', text: r.label || r.area}),
       el('div', {class: 'm'}, [
         el('div', {style: 'font-weight:700;color:var(--ink)', text: main}),
         el('div', {class: 'bar2'}, [el('i', {class: cls, style: 'width:' + pct + '%'})]),
@@ -3354,7 +3539,8 @@ function renderRank(){
 
 /* Untuk pengujian otomatis */
 window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, logout: logout, buildEventPdf: buildEventPdf, rankData: rankData,
-  buildWaReport: buildWaReport, buildWorkbook: buildWorkbook, buildTelatWorkbook: buildTelatWorkbook, telatList: telatList, daysLate: daysLate, brandData: brandData, dashData: dashData, dashList: dashList, excelScope: excelScope, periodRange: periodRange };
+  buildWaReport: buildWaReport, buildWorkbook: buildWorkbook, buildTelatWorkbook: buildTelatWorkbook, telatList: telatList, daysLate: daysLate, brandData: brandData, dashData: dashData, dashList: dashList, excelScope: excelScope, periodRange: periodRange,
+  guessRayon: guessRayon };
 
 /* ================= START ================= */
 (function boot(){
@@ -3369,17 +3555,18 @@ window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, logout: logout
   var view = null; try { view = sessionStorage.getItem(VIEW_KEY); } catch(e) {}
   if (boot && boot.user) {
     // Muat ulang: tampilkan langsung dari data di perangkat, cek sesi di latar.
-    startApp(boot.user, boot.areas, boot.metrics, boot.brands, view);
+    startApp(boot.user, boot.areas, boot.metrics, boot.brands, view, boot.rayons);
     bg(true);
     api('me', {}, { retry: 2 }).then(function(res){
-      saveBoot(res.user, res.areas, res.metrics, res.brands);
+      saveBoot(res.user, res.areas, res.metrics, res.brands, res.rayons);
       if (res.brands) S.brands = res.brands; if (res.metrics) S.metrics = res.metrics;
-      if (res.user && (res.user.role !== S.user.role || res.user.area !== S.user.area)) startApp(res.user, res.areas, res.metrics, res.brands, S.view);
+      if (res.user && (res.user.role !== S.user.role || res.user.area !== S.user.area)) startApp(res.user, res.areas, res.metrics, res.brands, S.view, res.rayons);
+      else if (res.rayons && JSON.stringify(res.rayons) !== JSON.stringify(S.rayons)) { S.rayons = res.rayons; refillRayonFilters(); renderView(); }
     }).catch(function(){}).then(function(){ bg(false); });
     return;
   }
   busy(true, 'Memuat…');
-  api('me', {}, { retry: 2 }).then(function(res){ startApp(res.user, res.areas, res.metrics, res.brands, view); })
+  api('me', {}, { retry: 2 }).then(function(res){ startApp(res.user, res.areas, res.metrics, res.brands, view, res.rayons); })
     .catch(function(err){ if (err.code !== 'AUTH') { $('lgErr').textContent = err.message; } })
     .then(function(){ busy(false); });
 })();
