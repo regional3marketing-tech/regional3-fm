@@ -230,6 +230,16 @@
   .ulist{margin:0;padding-left:18px}
   .ulist li{margin:2px 0}
   .wa-text{width:100%;min-height:340px;font-family:inherit;font-size:13px;line-height:1.45;white-space:pre-wrap}
+  .collage{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .collage .lt{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin-bottom:8px}
+  .collage-prev{display:flex;align-items:center;gap:6px;min-height:40px}
+  .collage-prev img{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);display:block}
+  .askbox{position:fixed;inset:0;background:rgba(15,27,45,.55);z-index:95;display:flex;align-items:center;justify-content:center;padding:18px}
+  .askbox .card{background:#fff;border-radius:16px;max-width:380px;width:100%;padding:22px 20px 18px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .askbox .ic{width:44px;height:44px;border-radius:50%;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;margin-bottom:10px}
+  .askbox h4{margin:0 0 6px;font-size:17px}
+  .askbox p{margin:0 0 16px;color:var(--ink2);font-size:14px}
+  .askbox .acts{display:flex;gap:8px;justify-content:flex-end;margin:0}
   .period{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .period input[type=date]{width:auto}
   .bbar{height:6px;border-radius:4px;background:#eef2f6;overflow:hidden;margin-top:4px;min-width:60px}
@@ -1456,6 +1466,11 @@ function buildWaReport(ev){
     if (ev.target_trial) L.push('🎯 Target trial : ' + waNum(ev.target_trial) + ' head');
     L.push('_Actual belum dilaporkan._');
   }
+  var cat = a && String(a.catatan || '').trim();
+  if (cat) {
+    L.push(''); L.push('📝 CATATAN');
+    cat.split(/\r?\n/).forEach(function(x){ if (x.trim()) L.push(x.trim()); });
+  }
   L.push(''); L.push('Terima Kasih'); L.push('BMS,Yess!!!🔥🔥🔥');
   return L.join('\n');
 }
@@ -1466,21 +1481,119 @@ function copyText(t){
     try { document.execCommand('copy') ? res() : rej(new Error('Salin manual ya.')); } catch (e) { rej(e); } ta.remove();
   });
 }
+function isMobile(){ return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''); }
+/* Link WhatsApp. Jangan pakai wa.me: pengalihannya mengubah setiap emoji jadi tanda tanya (dicek 23 Des di Chrome).
+   Laptop langsung ke WhatsApp Web, HP ke api.whatsapp.com yang membuka aplikasi. */
+function waLink(text){
+  return (isMobile() ? 'https://api.whatsapp.com/send?text=' : 'https://web.whatsapp.com/send?text=') + encodeURIComponent(text);
+}
 function openWaReport(ev){
   ev = findEvent(ev.event_id) || ev;
   var ta = el('textarea', {class: 'wa-text', readonly: 'readonly'}); ta.value = buildWaReport(ev);
+  function salin(silent){
+    return copyText(ta.value).then(function(){ if (!silent) toast('Teks report tersalin. Tempel di WhatsApp.'); return true; })
+      .catch(function(){ if (!silent) { ta.removeAttribute('readonly'); ta.select(); toast('Tekan lama teksnya lalu pilih Salin.', true); } return false; });
+  }
   var body = el('div', null, [
     el('p', {class: 'hint', style: 'margin:0 0 8px', text: ev.actual ? 'Tinggal salin lalu tempel di WhatsApp.' : 'Actual belum diisi, jadi report berisi data plan saja.'}),
     ta,
     el('div', {class: 'acts'}, [
-      el('button', {class: 'btn', type: 'button', onclick: function(){
-        copyText(ta.value).then(function(){ toast('Teks report tersalin. Tempel di WhatsApp.'); })
-          .catch(function(){ ta.removeAttribute('readonly'); ta.select(); toast('Tekan lama teksnya lalu pilih Salin.', true); });
-      }}, ['📋 Salin teks']),
-      el('a', {class: 'btn ghost', href: 'https://wa.me/?text=' + encodeURIComponent(ta.value), target: '_blank', rel: 'noopener'}, ['Buka WhatsApp'])
+      el('button', {class: 'btn', type: 'button', onclick: function(){ salin(false); }}, ['📋 Salin teks']),
+      el('a', {class: 'btn ghost', href: waLink(ta.value), target: '_blank', rel: 'noopener',
+        onclick: function(){ salin(true); }}, ['Buka WhatsApp'])
     ])
   ]);
+  var ids = ev.actual && ev.actual.photos ? ev.actual.photos.filter(Boolean) : [];
+  if (ids.length) body.appendChild(collageSection(ev, ids, salin));
   showModal('Report WA: ' + ev.nama_event, body);
+}
+
+/* ---------- Kolase foto untuk Report WA: 2 foto di atas, 3 di bawah, tanpa tulisan ---------- */
+function loadImg(src){
+  return new Promise(function(res, rej){ var im = new Image(); im.onload = function(){ res(im); }; im.onerror = function(){ rej(new Error('Foto gagal dibuka.')); }; im.src = src; });
+}
+function drawCover(ctx, im, x, y, w, h){
+  var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+  var sc = Math.max(w / iw, h / ih), sw = w / sc, sh = h / sc;
+  ctx.drawImage(im, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+}
+/* Susunan sel: baris atas 2 foto (4:3), baris bawah 3 foto (4:3). Kalau foto kurang dari 5, baris menyesuaikan. */
+function collageLayout(n){
+  var W = 1600, G = 10, rows = n <= 2 ? [n] : [2, n - 2], cells = [], y = G;
+  rows.forEach(function(k){
+    var cw = (W - G * (k + 1)) / k, ch = Math.round(cw * 3 / 4);
+    for (var i = 0; i < k; i++) cells.push({ x: Math.round(G + i * (cw + G)), y: y, w: Math.round(cw), h: ch });
+    y += ch + G;
+  });
+  return { W: W, H: y, cells: cells };
+}
+function buildCollage(images){
+  var L = collageLayout(images.length);
+  var c = document.createElement('canvas'); c.width = L.W; c.height = L.H;
+  var ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, L.W, L.H);
+  images.forEach(function(im, i){ var k = L.cells[i]; drawCover(ctx, im, k.x, k.y, k.w, k.h); });
+  return c;
+}
+function canvasBlob(c, type, q){
+  return new Promise(function(res, rej){
+    if (c.toBlob) c.toBlob(function(b){ b ? res(b) : rej(new Error('Gambar gagal dibuat.')); }, type, q);
+    else { var d = c.toDataURL(type, q); res(b64ToBlob(d.split(',')[1], type)); }
+  });
+}
+function collageName(ev){ return (ev.nama_event + '_' + ev.area + '_kolase').replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') + '.jpg'; }
+function collageSection(ev, ids, salin){
+  var box = el('div', {class: 'collage'});
+  var prev = el('div', {class: 'collage-prev'}, [el('div', {class: 'spin', style: 'width:22px;height:22px;border-width:2px'}), el('span', {class: 'hint', text: ' Menyusun kolase ' + ids.length + ' foto…'})]);
+  var acts = el('div', {class: 'acts'});
+  box.appendChild(el('div', {class: 'lt', text: 'Kolase foto'}));
+  box.appendChild(prev); box.appendChild(acts);
+  Promise.all(ids.map(function(id){
+    var cached = S.fullCache && S.fullCache[id];
+    if (cached) return loadImg(cached).catch(function(){ return null; });
+    return api('getFile', { id: id }, { retry: 2 }).then(function(res){
+      var src = 'data:' + (res.mime || 'image/jpeg') + ';base64,' + res.base64;
+      S.fullCache = S.fullCache || {}; S.fullCache[id] = src;
+      return loadImg(src);
+    }).catch(function(){ return null; });
+  })).then(function(imgs){
+    imgs = imgs.filter(Boolean);
+    if (!imgs.length) throw new Error('Foto gagal diambil, kolase belum bisa dibuat.');
+    var c = buildCollage(imgs);
+    return canvasBlob(c, 'image/jpeg', 0.88).then(function(blob){
+      var url = URL.createObjectURL(blob), name = collageName(ev);
+      prev.innerHTML = '';
+      prev.appendChild(el('img', {src: url, alt: 'Kolase foto'}));
+      if (imgs.length < ids.length) prev.appendChild(el('p', {class: 'hint', text: (ids.length - imgs.length) + ' foto gagal diambil, kolase berisi ' + imgs.length + ' foto.'}));
+      var file = null;
+      try { file = new File([blob], name, { type: 'image/jpeg' }); } catch (e) { file = null; }
+      var canShare = !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+      if (canShare) {
+        acts.appendChild(el('button', {class: 'btn', type: 'button', onclick: function(){
+          salin(true).then(function(ok){
+            if (ok) toast('Teks tersalin. Pilih WhatsApp, lalu tempel teksnya sebagai keterangan.');
+            return navigator.share({ files: [file] });
+          }).catch(function(err){ if (err && err.name !== 'AbortError') toast('Gagal membagikan gambar. Pakai Unduh gambar.', true); });
+        }}, ['📤 Bagikan gambar']));
+      }
+      acts.appendChild(el('button', {class: canShare ? 'btn ghost' : 'btn', type: 'button', onclick: function(){
+        saveBlob(blob, name); toast('Kolase diunduh: ' + name);
+      }}, ['⬇ Unduh gambar']));
+      if (!isMobile() && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write && window.isSecureContext) {
+        acts.appendChild(el('button', {class: 'btn ghost', type: 'button', onclick: function(){
+          canvasBlob(c, 'image/png').then(function(png){ return navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); })
+            .then(function(){ toast('Gambar tersalin. Tempel (Ctrl+V) di chat WhatsApp.'); })
+            .catch(function(){ toast('Gambar tidak bisa disalin di browser ini. Pakai Unduh gambar.', true); });
+        }}, ['📋 Salin gambar']));
+      }
+      box.appendChild(el('p', {class: 'hint', style: 'margin:6px 0 0', text: canShare
+        ? 'Di HP: tekan Bagikan gambar, pilih WhatsApp, lalu tempel teks report sebagai keterangan (teksnya sudah tersalin).'
+        : 'Unduh atau salin gambarnya, lalu kirim di WhatsApp bersama teks report.'}));
+    });
+  }).catch(function(err){
+    prev.innerHTML = ''; prev.appendChild(el('p', {class: 'hint', text: err.message}));
+  });
+  return box;
 }
 
 function saveBlob(blob, name){
@@ -1545,10 +1658,36 @@ function openPdf(ev){
     .then(function(){ busy(false); });
 }
 
+/* Kotak peringatan sendiri (bukan confirm bawaan browser). Hasil: Promise true kalau dipilih Ya. */
+function askYesNo(o){
+  return new Promise(function(resolve){
+    var box;
+    function done(v){ if (box && box.parentNode) box.parentNode.removeChild(box); document.removeEventListener('keydown', onKey); resolve(v); }
+    function onKey(e){ if (e.key === 'Escape') done(false); }
+    var yes = el('button', {class: 'btn' + (o.danger ? ' red' : ''), type: 'button', onclick: function(){ done(true); }}, [o.yes || 'Ya']);
+    box = el('div', {class: 'askbox', role: 'alertdialog', 'aria-modal': 'true'}, [
+      el('div', {class: 'card'}, [
+        o.danger ? el('div', {class: 'ic', text: '!'}) : null,
+        el('h4', {text: o.title}),
+        o.text ? el('p', {text: o.text}) : null,
+        el('div', {class: 'acts'}, [el('button', {class: 'btn ghost', type: 'button', onclick: function(){ done(false); }}, [o.no || 'Tidak']), yes])
+      ])
+    ]);
+    box.addEventListener('click', function(e){ if (e.target === box) done(false); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(box);
+    try { yes.focus(); } catch (e) {}
+  });
+}
 function setStatus(ev, status){
   var j = jenisOf(ev);
-  var msg = status === 'Batal' ? 'Batalkan ' + j.toLowerCase() + ' "' + ev.nama_event + '"?' : 'Aktifkan lagi ' + j.toLowerCase() + ' "' + ev.nama_event + '"?';
-  if (!confirm(msg)) return;
+  var ask = status === 'Batal'
+    ? { title: 'Anda yakin membatalkan ' + j.toLowerCase() + ' ini?', text: ev.nama_event + ' · ' + ev.area + ' · ' + fmtRange(ev.tgl_mulai, ev.tgl_selesai), yes: 'Ya, batalkan', no: 'Tidak', danger: true }
+    : { title: 'Aktifkan lagi ' + j.toLowerCase() + ' ini?', text: ev.nama_event + ' · ' + ev.area, yes: 'Ya, aktifkan', no: 'Tidak' };
+  askYesNo(ask).then(function(ok){ if (ok) doSetStatus(ev, status); });
+}
+function doSetStatus(ev, status){
+  var j = jenisOf(ev);
   var okMsg = status === 'Batal' ? j + ' dibatalkan.' : j + ' aktif lagi.';
   // Langsung tampil, server menyusul di latar. Kalau gagal, dikembalikan.
   var cached = findEvent(ev.event_id), old = cached ? cached.status : ev.status;
