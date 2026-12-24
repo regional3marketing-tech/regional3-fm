@@ -4499,44 +4499,63 @@ function buildRealisasiPdf(JsPDF, ev, metrics, D){
   return doc;
 }
 
-/* Gabungkan bukti berupa PDF ke laporan: tiap halaman jadi satu halaman F4 dengan judul. */
+/* Gabungkan bukti (SPK, MoU, tanda terima, form trial, dll) ke laporan: tiap halaman dokumen jadi satu halaman F4 potrait,
+   tegak dan diperbesar memenuhi halaman, dengan judul kecil di atas.
+   - Halaman PDF yang disimpan miring (/Rotate) diputar sesuai tampilannya di pembaca PDF.
+   - Halaman yang tetap lebar (lanskap) diputar 90 derajat supaya memenuhi halaman potrait. */
 function mergeBukti(P, baseBytes, list, fails){
-  var PW = 612.28, PH = 935.43, MX = 40;
+  var PW = 612.28, PH = 935.43, MX = 20, HEAD = 30, BOTM = 18;
   return P.PDFDocument.load(baseBytes).then(function(out){
     return Promise.all([out.embedFont(P.StandardFonts.HelveticaBold), out.embedFont(P.StandardFonts.Helvetica)]).then(function(fonts){
       var fb = fonts[0], fn = fonts[1];
       function page(title, part){
         var pg = out.addPage([PW, PH]);
         var t = 'Lampiran: ' + title + (part ? ' (' + part + ')' : '');
-        pg.drawText(t.replace(/[^\x20-\x7E]/g, ''), { x: MX, y: PH - 52, size: 13, font: fb });
-        pg.drawLine({ start: { x: MX, y: PH - 60 }, end: { x: PW - MX, y: PH - 60 }, thickness: 1.4 });
+        pg.drawText(t.replace(/[^\x20-\x7E]/g, ''), { x: MX, y: PH - 18, size: 9.5, font: fb });
+        pg.drawLine({ start: { x: MX, y: PH - 23 }, end: { x: PW - MX, y: PH - 23 }, thickness: 0.8 });
         return pg;
       }
-      var AW = PW - 2 * MX, AH = PH - 60 - 14 - 40;
-      function fit(w, h){ var r = Math.min(AW / w, AH / h); return { width: w * r, height: h * r, x: MX + (AW - w * r) / 2, y: 40 + (AH - h * r) }; }
+      var AW = PW - 2 * MX, AH = PH - HEAD - BOTM;
+      /* rot0 = putaran bawaan halaman (searah jarum jam). Hasil: ukuran dan posisi untuk drawPage/drawImage. */
+      function place(w, h, rot0){
+        var R = ((rot0 || 0) % 360 + 360) % 360;
+        var dw = R % 180 ? h : w, dh = R % 180 ? w : h;
+        if (dw > dh * 1.02) { R = (R + 270) % 360; var t = dw; dw = dh; dh = t; }   // lanskap -> potrait (atas dokumen di kiri)
+        var r = Math.min(AW / dw, AH / dh), bw = dw * r, bh = dh * r;
+        var bx = MX + (AW - bw) / 2, by = BOTM + (AH - bh);   // rapat ke atas, tengah kiri-kanan
+        var o = { width: w * r, height: h * r, rotate: P.degrees(-R) };
+        if (R === 0) { o.x = bx; o.y = by; }
+        else if (R === 90) { o.x = bx; o.y = by + bh; }
+        else if (R === 180) { o.x = bx + bw; o.y = by + bh; }
+        else { o.x = bx + bw; o.y = by; }
+        return o;
+      }
+      function fail(title, msg){ var pg = page(title, ''); pg.drawText(msg, { x: MX, y: PH - 60, size: 11, font: fn }); }
       var chain = Promise.resolve();
       list.forEach(function(x){
         chain = chain.then(function(){
           busyMsg('Menggabungkan ' + x.title + '…');
-          if (!x.b64) { var pg0 = page(x.title, ''); pg0.drawText('File ini gagal diambil saat laporan dibuat. Buka dari detail event di web.', { x: MX, y: PH - 90, size: 11, font: fn }); return; }
+          if (!x.b64) { fail(x.title, 'File ini gagal diambil saat laporan dibuat. Buka dari detail event di web.'); return; }
           var bytes = b64ToBytes(x.b64);
           if (/^image\//.test(x.mime || '')) {
-            return (/png/.test(x.mime) ? out.embedPng(bytes) : out.embedJpg(bytes)).then(function(im){ var pg = page(x.title, ''); pg.drawImage(im, fit(im.width, im.height)); });
+            return (/png/.test(x.mime) ? out.embedPng(bytes) : out.embedJpg(bytes)).then(function(im){ page(x.title, '').drawImage(im, place(im.width, im.height, 0)); });
           }
+          var rots = [];
           return P.PDFDocument.load(bytes, { ignoreEncryption: true }).then(function(src){
+            rots = src.getPages().map(function(pp){ try { return pp.getRotation().angle || 0; } catch (e) { return 0; } });
             return out.embedPdf(src, src.getPageIndices());
           }).then(function(eps){
-            eps.forEach(function(ep, i){ var pg = page(x.title, eps.length > 1 ? 'hal ' + (i + 1) + '/' + eps.length : ''); pg.drawPage(ep, fit(ep.width, ep.height)); });
+            eps.forEach(function(ep, i){ page(x.title, eps.length > 1 ? 'hal ' + (i + 1) + '/' + eps.length : '').drawPage(ep, place(ep.width, ep.height, rots[i])); });
           }).catch(function(){
-            // Cadangan: gambar tiap halaman dengan pembaca PDF lalu tempel sebagai foto.
+            // Cadangan: gambar tiap halaman dengan pembaca PDF (putaran halaman sudah diikutkan) lalu tempel sebagai foto.
             return pdfToJpegs(bytes).then(function(jp){
               return Promise.all(jp.map(function(b){ return out.embedJpg(b); })).then(function(ims){
-                ims.forEach(function(im, i){ var pg = page(x.title, ims.length > 1 ? 'hal ' + (i + 1) + '/' + ims.length : ''); pg.drawImage(im, fit(im.width, im.height)); });
+                ims.forEach(function(im, i){ page(x.title, ims.length > 1 ? 'hal ' + (i + 1) + '/' + ims.length : '').drawImage(im, place(im.width, im.height, 0)); });
               });
             });
           }).catch(function(){
             fails.push(x.title);
-            var pg = page(x.title, ''); pg.drawText('File ini tidak bisa digabung ke laporan. Buka dari detail event di web.', { x: MX, y: PH - 90, size: 11, font: fn });
+            fail(x.title, 'File ini tidak bisa digabung ke laporan. Buka dari detail event di web.');
           });
         });
       });
@@ -5873,7 +5892,7 @@ function goKonsumen(id){ S.kWant = id; if (K.ev && K.ev.event_id !== id && !K.di
 window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, openActualForm: openActualForm, closeModal: closeModal, logout: logout, buildEventPdf: buildEventPdf, rankData: rankData,
   buildWaReport: buildWaReport, buildWorkbook: buildWorkbook, buildTelatWorkbook: buildTelatWorkbook, telatList: telatList, daysLate: daysLate, brandData: brandData, dashData: dashData, dashList: dashList, excelScope: excelScope, periodRange: periodRange,
   guessRayon: guessRayon, normUsia: normUsia, normGender: normGender, normKerja: normKerja, normYa: normYa, normInfo: normInfo, normKualitas: normKualitas,
-  merekCanon: merekCanon, konsPaste: konsPaste, K: K, G: G, deviceName: deviceName, isGod: isGod, canWbsRole: canWbsRole, loadWbs: loadWbs, scanPage: scanPage, guessQuad: guessQuad, pagesToPdfB64: pagesToPdfB64, konsQuestions: konsQuestions };
+  merekCanon: merekCanon, konsPaste: konsPaste, K: K, G: G, mergeBukti: mergeBukti, deviceName: deviceName, isGod: isGod, canWbsRole: canWbsRole, loadWbs: loadWbs, scanPage: scanPage, guessQuad: guessQuad, pagesToPdfB64: pagesToPdfB64, konsQuestions: konsQuestions };
 
 /* ================= ROLE GOD (khusus AMM.Jogja) =================
    Log in History, Register Akun, Kendali GOD (pengumuman, lihat sebagai area, event batal, data master, cadangan).
