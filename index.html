@@ -398,14 +398,28 @@
   .lth .st{position:absolute;left:0;right:0;bottom:0;font-size:10px;background:rgba(0,0,0,.55);color:#fff;text-align:center}
   .lth .st.bad{background:var(--bad)}
   .crop-info{font-weight:700;margin-bottom:8px}
-  .crop-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:start}
-  @media (max-width:640px){ .crop-grid{grid-template-columns:minmax(0,1fr)} .crop-prev{max-height:30vh;width:auto!important} }
-  .crop-stage{position:relative;max-width:100%;touch-action:none}
-  .crop-img{display:block;border-radius:8px}
-  .crop-svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+  .crop-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}
+  @media (max-width:640px){ .crop-grid{grid-template-columns:minmax(0,1fr)} .crop-prev{max-height:28vh} }
+  .sheet.wide{max-width:min(980px,96vw)}
+  .crop-col,.crop-pcol{min-width:0}
+  .rv-page{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px;background:var(--tile)}
+  .rv-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .rv-b{display:flex;gap:6px;flex-wrap:wrap}
+  .rv-img{display:block;width:100%;max-width:760px;margin:0 auto;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.15);background:#fff}
+  .rv-body{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px;align-items:start}
+  @media (max-width:640px){ .rv-body{grid-template-columns:minmax(0,1fr)} }
+  .rv-sl{display:flex;flex-direction:column;gap:10px}
+  .rv-s{display:grid;grid-template-columns:110px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:14px}
+  .rv-s input{width:100%;accent-color:#2f7d5b;height:28px}
+  .rv-v{text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+  .crop-wrap{padding:14px;min-width:0;overflow:hidden}
+  .crop-stage{position:relative;margin:0 auto;touch-action:none}
+  .crop-img{display:block;width:100%;height:100%;border-radius:4px}
+  .crop-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:none}
   .crop-poly{fill:rgba(79,167,123,.18);stroke:#2f7d5b;stroke-width:2}
   .crop-dot{fill:#4fa77b;stroke:#fff;stroke-width:3;cursor:grab}
-  .crop-prev{display:block;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
+  .crop-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+  .crop-prev{display:block;max-width:100%;width:auto;height:auto;margin-top:4px;border:1px solid var(--line);border-radius:6px;background:#fff}
   .pgrow{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
   .pgrow img{width:56px;height:76px;object-fit:cover;border:1px solid var(--line);border-radius:4px;background:#fff}
   .pgrow .pg-n{flex:1;font-weight:700;font-size:14px}
@@ -2056,7 +2070,7 @@ function showModal(title, body, onClose, opt){
   modals.forEach(function(m){ m.scrim.style.display = 'none'; });
   var m = { key: opt.key || '', guard: opt.guard || null, onClose: onClose };
   var closeBtn = el('button', {class: 'iconbtn x', 'aria-label': 'Tutup', text: '✕', onclick: function(){ closeModal(); }});
-  var sheet = el('div', {class: 'sheet', role: 'dialog'}, [el('div', {class: 'hd'}, [el('h3', {text: title}), closeBtn]), body]);
+  var sheet = el('div', {class: 'sheet' + (opt.wide ? ' wide' : ''), role: 'dialog'}, [el('div', {class: 'hd'}, [el('h3', {text: title}), closeBtn]), body]);
   var scrim = el('div', {class: 'scrim'}, [sheet]);
   scrim.addEventListener('click', function(e){ if (e.target === scrim) closeModal(); });
   m.scrim = scrim;
@@ -4104,6 +4118,7 @@ function updPlanWbsNote(){
    semua halaman jadi satu PDF per dokumen. MoU dan SPK juga boleh PDF langsung. */
 var LAMP_DOCS = [
   { key: 'tandaterima', nama: 'Foto tanda terima penyerahan rokok', pdf: false },
+  { key: 'formtrial', nama: 'Foto form penjualan trial', pdf: false },
   { key: 'mou', nama: 'File MoU', pdf: true },
   { key: 'spk', nama: 'File SPK', pdf: true }
 ];
@@ -4147,8 +4162,8 @@ function guessQuad(c){
         var q = qy * w + qx; if (!lab[q] && g[q] > thr) { lab[q] = L; st[sp++] = q; } }); }
     if (n > bestN) { bestN = n; bestL = L; }
   }
-  var inset = function(){ var m = .06; return [[W * m, H * m], [W * (1 - m), H * m], [W * (1 - m), H * (1 - m)], [W * m, H * (1 - m)]]; };
-  if (bestN < tot * .15 || bestN > tot * .97) return inset();
+  // Kertas tidak ketemu: pakai seluruh foto (tidak ada tepi yang terpotong).
+  if (bestN < tot * .15 || bestN > tot * .97) return fullQuad(W, H);
   var tl = [0, 0, 1e9], tr = [0, 0, -1e9], br = [0, 0, -1e9], bl = [0, 0, 1e9];
   for (i = 0; i < w * h; i++) { if (lab[i] !== bestL) continue; var X = i % w, Y = (i / w) | 0;
     if (X + Y < tl[2]) tl = [X, Y, X + Y]; if (X + Y > br[2]) br = [X, Y, X + Y];
@@ -4165,32 +4180,138 @@ function quadMap(z){
 }
 function dist(a, b){ return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])); }
 /* Luruskan dan buat seperti hasil scan: latar putih, tulisan gelap. Hasil: canvas. */
-function scanPage(src, quad, maxSide){
+function fullQuad(W, H){ return [[0, 0], [W, 0], [W, H], [0, H]]; }
+/* Luruskan halaman dari 4 sudut (warna asli, belum diubah). */
+function warpPage(src, quad, maxSide){
   var q = quad, Wq = Math.max(dist(q[0], q[1]), dist(q[3], q[2])), Hq = Math.max(dist(q[0], q[3]), dist(q[1], q[2]));
   var sc = Math.min(1.5, (maxSide || SCAN_SISI) / Math.max(Wq, Hq, 1)), W = Math.max(40, Math.round(Wq * sc)), H = Math.max(40, Math.round(Hq * sc));
   var sw = src.w, sh = src.h, sd = src.canvas.getContext('2d').getImageData(0, 0, sw, sh).data;
-  var m = quadMap(q), G = new Float32Array(W * H), I = new Float64Array((W + 1) * (H + 1)), x, y;
-  for (y = 0; y < H; y++) {
-    var rs = 0;
-    for (x = 0; x < W; x++) {
-      var p = m((x + .5) / W, (y + .5) / H), px = Math.max(0, Math.min(sw - 1.001, p[0])), py = Math.max(0, Math.min(sh - 1.001, p[1]));
-      var i0 = px | 0, j0 = py | 0, u = px - i0, v = py - j0, k1 = (j0 * sw + i0) * 4, k2 = k1 + 4, k3 = k1 + sw * 4, k4 = k3 + 4;
-      var l1 = sd[k1] * .3 + sd[k1 + 1] * .59 + sd[k1 + 2] * .11, l2 = sd[k2] * .3 + sd[k2 + 1] * .59 + sd[k2 + 2] * .11,
-          l3 = sd[k3] * .3 + sd[k3 + 1] * .59 + sd[k3 + 2] * .11, l4 = sd[k4] * .3 + sd[k4 + 1] * .59 + sd[k4 + 2] * .11;
-      var gv = (l1 * (1 - u) + l2 * u) * (1 - v) + (l3 * (1 - u) + l4 * u) * v;
-      G[y * W + x] = gv; rs += gv; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + rs;
-    }
-  }
-  var out = document.createElement('canvas'); out.width = W; out.height = H;
-  var oc = out.getContext('2d'), im = oc.createImageData(W, H), od = im.data, r = Math.max(8, Math.round(W / 18));
+  var m = quadMap(q), out = document.createElement('canvas'); out.width = W; out.height = H;
+  var oc = out.getContext('2d'), im = oc.createImageData(W, H), od = im.data, x, y, c;
   for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-    var a0 = Math.max(0, x - r), b0 = Math.min(W, x + r + 1), e0 = Math.max(0, y - r), f0 = Math.min(H, y + r + 1);
-    var M = (I[f0 * (W + 1) + b0] - I[e0 * (W + 1) + b0] - I[f0 * (W + 1) + a0] + I[e0 * (W + 1) + a0]) / ((b0 - a0) * (f0 - e0));
-    var o = 255 * Math.max(0, Math.min(1, (G[y * W + x] / (M || 1) - .62) / .3)), k = (y * W + x) * 4;
-    od[k] = od[k + 1] = od[k + 2] = o; od[k + 3] = 255;
+    var p = m((x + .5) / W, (y + .5) / H), px = Math.max(0, Math.min(sw - 1.001, p[0])), py = Math.max(0, Math.min(sh - 1.001, p[1]));
+    var i0 = px | 0, j0 = py | 0, u = px - i0, v = py - j0, k1 = (j0 * sw + i0) * 4, k2 = k1 + 4, k3 = k1 + sw * 4, k4 = k3 + 4, o = (y * W + x) * 4;
+    for (c = 0; c < 3; c++) od[o + c] = (sd[k1 + c] * (1 - u) + sd[k2 + c] * u) * (1 - v) + (sd[k3 + c] * (1 - u) + sd[k4 + c] * u) * v;
+    od[o + 3] = 255;
   }
   oc.putImageData(im, 0, 0);
   return out;
+}
+function scaleCanvas(cv, maxSide){
+  var r = Math.min(1, maxSide / Math.max(cv.width, cv.height)); if (r >= 1) return cv;
+  var o = document.createElement('canvas'); o.width = Math.max(1, Math.round(cv.width * r)); o.height = Math.max(1, Math.round(cv.height * r));
+  o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height); return o;
+}
+/* Saran awal (bisa diubah tim per halaman): terang, kontras, hapus bayangan. Angka 0-100.
+   Dokumen (kertas bertulisan) dan foto biasa mendapat saran berbeda; lihat saranScan(). */
+var SCAN_DOK = { terang: 45, kontras: 70, bayangan: 90 }, SCAN_FOTO = { terang: 50, kontras: 15, bayangan: 10 }, SCAN_DEF = SCAN_DOK;
+/* Perkiraan warna kertas di tiap bagian halaman (tanpa tulisan): foto dikecilkan, filter maksimum, lalu dihaluskan.
+   Tidak bergantung pada geseran, jadi disimpan di kanvasnya supaya geseran terasa cepat. */
+function scanBg(cv){
+  if (cv._bg) return cv._bg;
+  var W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data;
+  var f = Math.max(1, Math.ceil(Math.max(W, H) / 160)), w = Math.ceil(W / f), h = Math.ceil(H / f), x, y, c, i, j;
+  var A = [new Float32Array(w * h), new Float32Array(w * h), new Float32Array(w * h)], N = new Float32Array(w * h);
+  for (y = 0; y < H; y++) for (x = 0; x < W; x++) { var k = (y * W + x) * 4, g = ((y / f) | 0) * w + ((x / f) | 0); A[0][g] += d[k]; A[1][g] += d[k + 1]; A[2][g] += d[k + 2]; N[g]++; }
+  for (c = 0; c < 3; c++) for (i = 0; i < w * h; i++) A[c][i] /= N[i] || 1;
+  function maxf(a, r){ var t = new Float32Array(w * h), o = new Float32Array(w * h), m;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { m = 0; for (i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) if (a[y * w + i] > m) m = a[y * w + i]; t[y * w + x] = m; }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { m = 0; for (j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++) if (t[j * w + x] > m) m = t[j * w + x]; o[y * w + x] = m; }
+    return o; }
+  function blur(a, r){ var t = new Float32Array(w * h), o = new Float32Array(w * h), s, n;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { s = 0; n = 0; for (i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) { s += a[y * w + i]; n++; } t[y * w + x] = s / n; }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { s = 0; n = 0; for (j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++) { s += t[j * w + x]; n++; } o[y * w + x] = s / n; }
+    return o; }
+  var B = [], mean = [0, 0, 0];
+  for (c = 0; c < 3; c++) { B[c] = blur(blur(maxf(A[c], 3), 4), 4); for (i = 0; i < w * h; i++) mean[c] += B[c][i]; mean[c] /= w * h; }
+  // Seberapa banyak bagian yang jauh lebih gelap dari kertas di sekitarnya, dan seberapa berwarna: tanda foto, bukan dokumen.
+  var dark = 0, sat = 0;
+  for (i = 0; i < w * h; i++) {
+    var l = (A[0][i] + A[1][i] + A[2][i]) / 3, lb = (B[0][i] + B[1][i] + B[2][i]) / 3;
+    if (l < lb * .8) dark++;
+    sat += (Math.max(A[0][i], A[1][i], A[2][i]) - Math.min(A[0][i], A[1][i], A[2][i])) / Math.max(1, Math.max(A[0][i], A[1][i], A[2][i]));
+  }
+  cv._bg = { B: B, mean: mean, w: w, h: h, f: f, dark: dark / (w * h), sat: sat / (w * h) };
+  return cv._bg;
+}
+function saranScan(cv){ var g = scanBg(cv); return Object.assign({}, g.dark > .28 || g.sat > .28 ? SCAN_FOTO : SCAN_DOK); }
+/* Efek scan: latar kertas jadi putih rata (bayangan dihapus sesuai "bayangan"), tulisan gelap tapi halus,
+   stempel dan tanda tangan tetap berwarna. Setiap piksel dibagi dengan warna kertas di sekitarnya, per warna. */
+function enhanceScan(cv, set){
+  set = set || saranScan(cv);
+  var W = cv.width, H = cv.height, id = cv.getContext('2d').getImageData(0, 0, W, H), d = id.data, x, y, c, i;
+  var bg0 = scanBg(cv), B = bg0.B, mean = bg0.mean, w = bg0.w, h = bg0.h, f = bg0.f;
+  var sh = set.bayangan / 100, kn = set.kontras / 100, tr = (set.terang - 50) / 50;
+  var hi = .99 - .2 * kn, lo = .0 + .24 * kn, gam = Math.pow(2, -tr * .9);   // titik putih, titik hitam, gamma
+  var LUT = new Uint8ClampedArray(1024);
+  for (i = 0; i < 1024; i++) { var v = Math.max(0, Math.min(1, (i / 1023 * 1.25 - lo) / (hi - lo))); LUT[i] = Math.round(255 * Math.pow(v, gam)); }
+  for (y = 0; y < H; y++) {
+    var gy = Math.min(h - 1.001, Math.max(0, (y + .5) / f - .5)), y0 = gy | 0, fy = gy - y0;
+    for (x = 0; x < W; x++) {
+      var gx = Math.min(w - 1.001, Math.max(0, (x + .5) / f - .5)), x0 = gx | 0, fx = gx - x0, a = y0 * w + x0, k2 = (y * W + x) * 4;
+      if (w === 1) { fx = 0; a = y0 * w; } if (h === 1) fy = 0;
+      for (c = 0; c < 3; c++) {
+        var b = B[c], bg = (b[a] * (1 - fx) + b[Math.min(a + 1, w * h - 1)] * fx) * (1 - fy) + (b[Math.min(a + w, w * h - 1)] * (1 - fx) + b[Math.min(a + w + 1, w * h - 1)] * fx) * fy;
+        var ref = sh * Math.max(bg, 24) + (1 - sh) * 250;   // bayangan 0 = warna foto apa adanya
+        d[k2 + c] = LUT[Math.min(1023, Math.round(d[k2 + c] / ref / 1.25 * 1023))];
+      }
+    }
+  }
+  var out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').putImageData(id, 0, 0);
+  return out;
+}
+function scanPage(src, quad, maxSide, set){ return enhanceScan(warpPage(src, quad, maxSide), set); }
+/* Gambar hasil scan + 3 geseran (Terang, Kontras, Bayangan) per halaman. Saat digeser: pratinjau kecil (cepat di HP);
+   saat dilepas: dibuat ulang ukuran penuh. */
+function scanAdjust(p, label){
+  if (!p.warp) return el('img', {class: 'rv-img', src: p.out, alt: label});
+  p.set = p.set || saranScan(p.warp);
+  var saran = p.saran || (p.saran = saranScan(p.warp));
+  var small = p.small || (p.small = scaleCanvas(p.warp, 720));
+  var cv = el('canvas', {class: 'rv-img', role: 'img', 'aria-label': label});
+  function show(src){ cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); }
+  var img = new Image(); img.onload = function(){ cv.width = img.width; cv.height = img.height; cv.getContext('2d').drawImage(img, 0, 0); }; img.src = p.out;
+  var raf = 0, ft = 0;
+  function live(){ if (raf) return; raf = requestAnimationFrame(function(){ raf = 0; show(enhanceScan(small, p.set)); }); }
+  function full(){ clearTimeout(ft); ft = setTimeout(function(){ var o = enhanceScan(p.warp, p.set); p.out = o.toDataURL('image/jpeg', .8); p.w = o.width; p.h = o.height; show(o); }, 30); }
+  var rows = [['terang', 'Terang'], ['kontras', 'Kontras'], ['bayangan', 'Hapus bayangan']].map(function(x){
+    var val = el('span', {class: 'rv-v', text: String(p.set[x[0]])});
+    var r = el('input', {type: 'range', min: '0', max: '100', step: '1', value: String(p.set[x[0]]), 'aria-label': x[1] + ' ' + label});
+    r.addEventListener('input', function(){ p.set[x[0]] = +r.value; val.textContent = r.value; live(); });
+    r.addEventListener('change', full);
+    return { k: x[0], r: r, v: val, el: el('label', {class: 'rv-s'}, [el('span', {text: x[1]}), r, val]) };
+  });
+  var reset = el('button', {class: 'btn ghost small', type: 'button', text: 'Kembali ke saran', onclick: function(){
+    p.set = Object.assign({}, saran); rows.forEach(function(o){ o.r.value = p.set[o.k]; o.v.textContent = p.set[o.k]; }); live(); full(); }});
+  return el('div', {class: 'rv-body'}, [cv, el('div', {class: 'rv-sl'}, rows.map(function(o){ return o.el; }).concat([reset]))]);
+}
+/* Hasil scan: semua halaman ditampilkan besar. Per halaman bisa Ulangi potong, Hapus, atau dipindah urutannya.
+   Tidak ada yang dilampirkan sebelum "Pakai hasil ini". */
+function reviewScans(list, nama, base, onUse){
+  var pages = list.slice(), used = false, body = el('div', {class: 'review'});
+  function draw(){
+    body.innerHTML = '';
+    body.appendChild(el('p', {class: 'hint', style: 'margin:0 0 10px', text: 'Periksa hasil scan. Halaman baru dilampirkan setelah kamu tekan "Pakai hasil ini".'}));
+    pages.forEach(function(p, i){
+      var no = base + i + 1;
+      body.appendChild(el('div', {class: 'rv-page'}, [
+        el('div', {class: 'rv-hd'}, [el('b', {text: 'Halaman ' + no}),
+          el('span', {class: 'rv-b'}, [
+            el('button', {class: 'btn ghost small', type: 'button', text: '↑', 'aria-label': 'Naikkan halaman ' + no, disabled: i === 0 ? 'disabled' : null, onclick: function(){ var x = pages.splice(i, 1)[0]; pages.splice(i - 1, 0, x); draw(); }}),
+            el('button', {class: 'btn ghost small', type: 'button', text: '↓', 'aria-label': 'Turunkan halaman ' + no, disabled: i === pages.length - 1 ? 'disabled' : null, onclick: function(){ var x = pages.splice(i, 1)[0]; pages.splice(i + 1, 0, x); draw(); }}),
+            el('button', {class: 'btn ghost small', type: 'button', text: 'Ulangi potong', onclick: function(){
+              cropPages([{ src: p.src, quad: p.quad, set: p.set }], nama, no, base + pages.length, function(d){ if (d[0]) { pages[i] = d[0]; draw(); } }); }}),
+            el('button', {class: 'btn ghost small', type: 'button', text: 'Hapus', onclick: function(){ pages.splice(i, 1); if (!pages.length) { used = true; closeModal(true); } else draw(); }})
+          ])]),
+        scanAdjust(p, nama + ' halaman ' + no)
+      ]));
+    });
+    body.appendChild(el('div', {class: 'acts'}, [
+      el('button', {class: 'btn ghost', type: 'button', text: 'Batal', onclick: function(){ closeModal(); }}),
+      el('button', {class: 'btn', type: 'button', text: 'Pakai hasil ini (' + pages.length + ' halaman)', onclick: function(){ used = true; onUse(pages.slice()); closeModal(true); }})]));
+  }
+  draw();
+  showModal('Hasil scan ' + nama, body, null, { key: 'review', wide: true, guard: function(){ return !used && pages.length > 0; } });
 }
 /* Layar potong: geser 4 titik ke sudut kertas, pratinjau hasil scan, Lanjut ke halaman berikutnya. */
 function cropPages(pages, title, startNo, total, onDone){
@@ -4206,31 +4327,47 @@ function cropPages(pages, title, startNo, total, onDone){
   var next = el('button', {class: 'btn', type: 'button'});
   var resetB = el('button', {class: 'btn ghost small', type: 'button', text: 'Tebak ulang sudut'});
   var skip = el('button', {class: 'btn ghost small', type: 'button', text: 'Lewati foto ini'});
+  var fullB = el('button', {class: 'btn ghost small', type: 'button', text: 'Pakai seluruh foto'});
+  var col = el('div', {class: 'crop-col'}, [el('div', {class: 'hint', text: 'Geser 4 titik hijau ke sudut kertas'}), el('div', {class: 'crop-wrap'}, [stage]), el('div', {class: 'crop-tools'}, [fullB, resetB])]);
   body.appendChild(info);
-  body.appendChild(el('div', {class: 'crop-grid'}, [el('div', null, [el('div', {class: 'hint', text: 'Geser 4 titik hijau ke sudut kertas'}), stage]),
-    el('div', null, [el('div', {class: 'hint', text: 'Hasil scan'}), prev])]));
-  body.appendChild(el('div', {class: 'acts'}, [resetB, skip, next]));
-  var P, scale = 1, dots = [], tmr = null;
+  body.appendChild(el('div', {class: 'crop-grid'}, [col, el('div', {class: 'crop-pcol'}, [el('div', {class: 'hint', text: 'Hasil scan'}), prev])]));
+  body.appendChild(el('div', {class: 'acts'}, [skip, next]));
+  var P, scale = 1, dots = [], tmr = null, dispW = 0;
+  // Foto digambar di kanvas dengan resolusi tetap; ukuran tampilnya mengikuti lebar kolom.
+  // Foto, garis, dan 4 titik memakai satu ukuran (stage), jadi titik selalu tepat di atas foto.
   function setup(){
     var pg = pages[idx];
     info.textContent = title + ' · Halaman ' + (startNo + idx) + ' dari ' + total;
     next.textContent = idx < pages.length - 1 ? 'Lanjut' : 'Selesai';
-    var maxW = Math.min(520, (window.innerWidth || 360) - 64), maxH = Math.max(260, (window.innerHeight || 700) * .52);
-    scale = Math.min(maxW / pg.src.w, maxH / pg.src.h, 1);
-    cv.width = Math.round(pg.src.w * scale); cv.height = Math.round(pg.src.h * scale);
+    scale = Math.min(1100 / Math.max(pg.src.w, pg.src.h), 1);
+    cv.width = Math.max(1, Math.round(pg.src.w * scale)); cv.height = Math.max(1, Math.round(pg.src.h * scale));
     cv.getContext('2d').drawImage(pg.src.canvas, 0, 0, cv.width, cv.height);
     svg.setAttribute('viewBox', '0 0 ' + cv.width + ' ' + cv.height);
-    stage.style.width = cv.width + 'px'; stage.style.height = cv.height + 'px';
     P = pg.quad.map(function(p){ return [p[0] * scale, p[1] * scale]; });
-    draw();
+    fit(); draw();
   }
+  function fit(){
+    if (!cv.width) return;
+    var wrap = stage.parentNode, avail = Math.max(120, (wrap && wrap.clientWidth ? wrap.clientWidth : (window.innerWidth || 360) - 64) - 28);
+    var maxH = Math.max(220, (window.innerHeight || 700) * (window.innerWidth > 640 ? .58 : .46));
+    dispW = Math.max(80, Math.floor(Math.min(avail, maxH * cv.width / cv.height)));
+    stage.style.width = dispW + 'px'; stage.style.height = Math.round(dispW * cv.height / cv.width) + 'px';
+    var k = cv.width / dispW;   // 1 piksel layar dalam satuan kanvas
+    dots.forEach(function(c){ c.setAttribute('r', (11 * k).toFixed(1)); c.style.strokeWidth = (3 * k).toFixed(1); });
+    poly.style.strokeWidth = (2 * k).toFixed(1);
+  }
+  var onRs = function(){ fit(); };
+  window.addEventListener('resize', onRs);
+  var ro = window.ResizeObserver ? new ResizeObserver(function(){ if (stage.parentNode && Math.abs(stage.parentNode.clientWidth - 28 - dispW) > 2) fit(); }) : null;
   dots = [0, 1, 2, 3].map(function(i){
     var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     c.setAttribute('r', 13); c.setAttribute('class', 'crop-dot'); c.setAttribute('tabindex', '0'); c.setAttribute('role', 'button');
     c.setAttribute('aria-label', 'Titik sudut ' + (i + 1) + ', geser atau pakai tombol panah');
     function mv(x, y){ P[i] = [Math.max(0, Math.min(cv.width, x)), Math.max(0, Math.min(cv.height, y))]; draw(); }
-    c.addEventListener('pointerdown', function(e){ try { c.setPointerCapture(e.pointerId); } catch (x) {} c.drag = 1; e.preventDefault(); });
-    c.addEventListener('pointermove', function(e){ if (!c.drag) return; var b = svg.getBoundingClientRect(); mv((e.clientX - b.left) / b.width * cv.width, (e.clientY - b.top) / b.height * cv.height); });
+    var off = [0, 0];   // jarak jari ke pusat titik, supaya titik tidak melompat saat mulai digeser
+    function at(e){ var b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * cv.width, (e.clientY - b.top) / b.height * cv.height]; }
+    c.addEventListener('pointerdown', function(e){ try { c.setPointerCapture(e.pointerId); } catch (x) {} c.drag = 1; var q = at(e); off = [P[i][0] - q[0], P[i][1] - q[1]]; e.preventDefault(); });
+    c.addEventListener('pointermove', function(e){ if (!c.drag) return; var q = at(e); mv(q[0] + off[0], q[1] + off[1]); });
     c.addEventListener('pointerup', function(){ c.drag = 0; }); c.addEventListener('pointercancel', function(){ c.drag = 0; });
     c.addEventListener('keydown', function(e){ var k = {ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4]}[e.key]; if (k) { e.preventDefault(); mv(P[i][0] + k[0], P[i][1] + k[1]); } });
     svg.appendChild(c); return c;
@@ -4246,20 +4383,24 @@ function cropPages(pages, title, startNo, total, onDone){
     prev.width = r.width; prev.height = r.height; prev.getContext('2d').drawImage(r, 0, 0);
   }
   resetB.addEventListener('click', function(){ pages[idx].quad = guessQuad(pages[idx].src.canvas); setup(); });
-  function advance(){ idx++; if (idx < pages.length) setup(); else { closeModal(true); onDone(done); } }
+  fullB.addEventListener('click', function(){ P = fullQuad(cv.width, cv.height); draw(); });
+  function cleanup(){ window.removeEventListener('resize', onRs); if (ro) ro.disconnect(); }
+  function advance(){ idx++; if (idx < pages.length) setup(); else { cleanup(); closeModal(true); onDone(done); } }
   skip.addEventListener('click', advance);
   next.addEventListener('click', function(){
     next.disabled = true; busy(true, 'Merapikan halaman…');
     setTimeout(function(){
       try {
-        var q = curQuad(), pg = pages[idx], out = scanPage(pg.src, q, SCAN_SISI);
-        done.push({ src: pg.src, quad: q, out: out.toDataURL('image/jpeg', .78), w: out.width, h: out.height });
+        var q = curQuad(), pg = pages[idx], wp = warpPage(pg.src, q, SCAN_SISI), set = pg.set ? Object.assign({}, pg.set) : saranScan(wp), out = enhanceScan(wp, set);
+        done.push({ src: pg.src, quad: q, warp: wp, set: set, out: out.toDataURL('image/jpeg', .8), w: out.width, h: out.height });
       } catch (e) { toast('Halaman gagal dirapikan: ' + e.message, true); }
       busy(false); next.disabled = false; advance();
     }, 30);
   });
-  showModal('Potong dan scan', body, function(){ if (idx < pages.length && done.length) onDone(done); }, { key: 'crop' });
+  showModal('Potong dan scan', body, function(){ cleanup(); if (idx < pages.length && done.length) onDone(done); }, { key: 'crop', wide: true });
   setup();
+  if (ro && stage.parentNode) ro.observe(stage.parentNode);
+  requestAnimationFrame(fit);
 }
 /* Bagian lampiran di form actual. Hasil: { el, snap(), collect() -> Promise lampiran } */
 function attachSection(ev){
@@ -4348,7 +4489,8 @@ function attachSection(ev){
           var base = st.pages.length;
           cropPages(list, st.def.nama, base + 1, base + list.length, function(done){
             if (!done.length) return;
-            st.pages = st.pages.concat(done); st.pdf = null; render();
+            // Lihat hasilnya dulu; halaman baru masuk lampiran setelah "Pakai hasil ini".
+            reviewScans(done, st.def.nama, base, function(ok){ st.pages = st.pages.concat(ok); st.pdf = null; render(); });
           });
         });
     });
