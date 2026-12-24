@@ -439,7 +439,9 @@
   .pgrow .pg-n{flex:1;font-weight:700;font-size:14px}
   .pgrow .pg-b{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
   .pgrow .pg-b .btn{min-width:38px}
-  .kpaste{min-height:76px;border:1.5px dashed var(--g500);background:#f6fbf8;margin:10px 0 8px}
+  .ksheet{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 6px}
+  .kwarn{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:10px;padding:9px 12px;font-size:14px;margin:8px 0}
+  .ktable td.x{color:#991b1b;font-weight:600}
   .kstat{font-size:14px;margin:4px 2px 10px}
   .kstat .bad{color:var(--bad);font-weight:700}.kstat .warn{color:#b45309;font-weight:700}
   .kstat .hint{margin:4px 0 0}
@@ -684,16 +686,17 @@
         <label class="f"><span>Event atau blitz</span><select id="kEvent" aria-label="Pilih event"></select></label>
         <div class="hint" id="kInfo"></div>
         <div id="kBody" class="hidden">
-          <textarea id="kPaste" class="kpaste" aria-label="Tempat menempel data" placeholder="Tempel (paste) tabel dari Excel atau Google Sheet di sini. Judul kolom boleh ikut."></textarea>
-          <div class="acts" style="justify-content:flex-start;margin:0 0 8px"><button class="btn ghost small" id="kPasteBtn" type="button">📋 Tempel dari salinan</button></div>
+          <div class="ksheet">
+            <button class="btn" id="kOpen" type="button">📝 Isi di Google Sheet</button>
+            <button class="btn ghost small" id="kReload" type="button">↻ Ambil data terbaru</button>
+          </div>
+          <div class="hint" id="kSheetHint"></div>
+          <div class="kwarn hidden" id="kWarn" role="alert"></div>
           <div class="kstat" id="kStat" aria-live="polite"></div>
           <div class="tblwrap ktwrap"><table class="ktable" id="kTable"></table></div>
           <div class="acts" style="justify-content:flex-start">
             <button class="btn ghost small hidden" id="kRed" type="button"></button>
             <button class="btn ghost small hidden" id="kMore" type="button"></button>
-            <button class="btn ghost small" id="kClear" type="button">Kosongkan</button>
-            <span class="spacer"></span>
-            <button class="btn" id="kSave" type="button">Simpan</button>
           </div>
           <div class="err" id="kErr"></div>
         </div>
@@ -2228,9 +2231,12 @@ function openActualForm(ev){
     goWbs: function(a, g){ leaveTo(function(){ closeAllModals(); goWbsMenu(a, g); }); } }); wbsCheckAct(); }
   fWbs.addEventListener('change', wbsCheckAct);
   body.appendChild(el('div', {class: 'f'}, [el('span', null, ['No WBS ', el('i', {text: ev.no_wbs ? '' : '(belum diisi, wajib dipilih)'})]), fWbs, fWbsNote]));
-  var nk = ev.n_konsumen || 0;
+  var nk = ev.n_konsumen || 0, tResp = Number(ev.target_responden) || 30;
+  var fTResp = el('input', {type: 'number', min: '0', inputmode: 'numeric', placeholder: '30', 'aria-label': 'Target responden',
+    value: ev.target_responden !== null && ev.target_responden !== undefined ? ev.target_responden : ''});
+  body.appendChild(el('div', {class: 'row2'}, [el('label', {class: 'f'}, [el('span', null, ['Target responden survei ', el('i', {text: '(kosong = 30)'})]), fTResp]), el('div')]));
   body.appendChild(el('div', {class: 'kons-line hint', style: 'margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center'}, [
-    el('span', {text: 'Data konsumen: ' + nk + ' data' + (nk < 20 ? ' (pengingat: minimal 20, tidak wajib untuk menyimpan actual)' : '')}),
+    el('span', {text: 'Data konsumen: ' + nk + ' data' + (nk < tResp ? ' (pengingat: target ' + tResp + ', tidak wajib untuk menyimpan actual)' : '')}),
     el('button', {class: 'btn ghost small', type: 'button', text: nk ? 'Buka Data Konsumen' : 'Isi Data Konsumen', onclick: function(){ leaveTo(function(){ closeAllModals(); goKonsumen(ev.event_id); }); }})]));
   body.appendChild(el('div', {class: 'acts', style: 'margin:0 0 12px;justify-content:flex-start'}, [
     el('button', {class: 'btn ghost small', type: 'button', onclick: function(){ openWaReport(findEvent(ev.event_id) || ev); }}, ['💬 Report WA']),
@@ -2457,6 +2463,7 @@ function openActualForm(ev){
         rekomendasi: fRek.value,
         foto_ket: ketIn.map(function(i){ return i.value.trim(); }),
         target_audience: fTAud.value.trim(),
+        target_responden: fTResp.value.trim(),
         attendance: fAtt.value.trim(),
         team_support: fTeam.value,
         material: readMatRows(),
@@ -4029,7 +4036,10 @@ function downloadEventPdf(ev){
   busy(true, 'Menyiapkan Laporan PDF…');
   var D = { logo: null, kons: null }, JsPDF;
   Promise.all([loadJsPdf(), getLogo(),
-    ev.n_konsumen ? api('konsumen', { event_id: ev.event_id }, { retry: 2 }).then(function(res){ return konsVals(ev, res.rows); }, function(){ fails.push('data konsumen'); return null; }) : null
+    ev.n_konsumen || ev.kons_sheet ? api('konsumen', { event_id: ev.event_id }, { retry: 2 }).then(function(res){
+      var B = konsBuild(ev, res);   // nama dan no HP tidak dibawa ke PDF
+      return { Q: B.Q, base: B.base, X: B.X, vals: B.vals.map(function(v){ var o = {}; B.Q.forEach(function(q){ o[q.k] = v[q.k]; }); return o; }) };
+    }, function(){ fails.push('data konsumen'); return null; }) : null
   ]).then(function(r){
     JsPDF = r[0]; D.logo = r[1]; D.kons = r[2];
     if (imgs.length) busyMsg('Mengambil foto 0 dari ' + imgs.length + '…');
@@ -4160,13 +4170,13 @@ function buildRealisasiPdf(JsPDF, ev, metrics, D){
     var nM = (metrics || []).filter(function(m){ return (ev.targets && ev.targets[m.kode] !== null && ev.targets[m.kode] !== undefined) || (a.metrics && a.metrics[m.kode] !== null && a.metrics[m.kode] !== undefined); }).length;
     var nT = trialsOf(ev).length, nMat = (ev.material || []).length, nTeam = (a.team_support || []).length;
     var est = 22 + ((ev.target_audience !== null && ev.target_audience !== undefined) || a.attendance ? 12.6 : 0) + 5 + nSp * 9.2 + (nT ? 4.6 + nT * 4.6 : 0) + 9.2 + nM * 9.2 + 3
-      + 17.2 + (nMat ? 8 + nMat * 4.6 : 0) + (nTeam ? 8 + nTeam * 4.6 : 0);
+      + 17.2 + (nMat ? 8 + Math.ceil(nMat / 4) * 4.6 : 0) + (nTeam ? 8 + Math.ceil(nTeam / 8) * 4.6 : 0);
     if (y + est > BOT && est < BOT - TOP - 10) newPage();
   })();
   head(LET[sec++], 'Report'); y += 1.5; boxStart();
   var sub = 0, SUB = 'ABCDEFGH';
   function subHead(t){ need(12); font('bold', 9.5); col(INK); doc.text(SUB[sub++] + '. ' + t, M + 5, y); y += 5; }
-  function vline(s, x, st){ var L = wrap(s, CW - (x - M) - 6, st || 'bolditalic', 9); need(L.length * 4.6); font(st || 'bolditalic', 9); col(BLUE); doc.text(L, x, y); y += 4.6 * L.length; }
+  function vline(s, x, st){ var L = wrap(s, CW - (x - M) - 6, st || 'bolditalic', 9); need(L.length * 4.6); font(st || 'bolditalic', 9); col(st === 'bold' || st === 'normal' ? INK : BLUE); doc.text(L, x, y); y += 4.6 * L.length; }
   function bline(s, x){ var L = wrap(s, CW - (x - M) - 6, 'bold', 9); need(L.length * 4.6); font('bold', 9); col(INK); doc.text(L, x, y); y += 4.6 * L.length; }
   function pline(s, x){ var L = wrap(s, CW - (x - M) - 6, 'normal', 9); need(L.length * 4.6); font('normal', 9); col(INK); doc.text(L, x, y); y += 4.6 * L.length; }
   function pair(lab, tv, av, unit){
@@ -4210,24 +4220,18 @@ function buildRealisasiPdf(JsPDF, ev, metrics, D){
   y += 3;
   // C. Survey
   subHead('Event Effectiveness Survey');
-  vline('Target Responden : 20', M + 9); vline('Actual Responden : ' + (D.kons ? D.kons.vals.length : (ev.n_konsumen || 0)), M + 9); y += 3;
-  // D. Material
+  vline('Target Responden : ' + fnum(Number(ev.target_responden) || 30), M + 9); vline('Actual Responden : ' + (D.kons ? D.kons.vals.length : (ev.n_konsumen || 0)), M + 9); y += 3;
+  // D. Material dan E. Team support: ditulis menyamping supaya rapi dan tidak makan halaman.
   var mat = ev.material || [];
   if (mat.length) {
     subHead('Material Promotion On Venue');
-    mat.forEach(function(m){
-      var L = wrap(m.nama, 70, 'bold', 9); need(L.length * 4.6); font('bold', 9); col(INK);
-      doc.text('-', M + 9, y); doc.text(L, M + 13, y);
-      if (m.qty !== null && m.qty !== undefined && m.qty !== '') { doc.text(':', M + 88, y); doc.text(fnum(m.qty), M + 91, y); }
-      y += 4.6 * L.length;
-    });
+    vline(mat.map(function(m){ return txt(m.nama) + (m.qty !== null && m.qty !== undefined && m.qty !== '' ? ': ' + fnum(m.qty) : ''); }).join('   |   '), M + 9, 'bold');
     y += 3;
   }
-  // E. Team support
   var team = a.team_support || [];
   if (team.length) {
     subHead('Team Support');
-    team.forEach(function(t, i){ pline(String.fromCharCode(97 + (i % 26)) + '. ' + t, M + 12); });
+    vline(team.map(txt).join(', '), M + 9, 'normal');
     y += 3;
   }
   boxEnd();
@@ -4374,7 +4378,29 @@ function buildRealisasiPdf(JsPDF, ev, metrics, D){
       font('normal', 8); col(MUTED); doc.text(it.n + ' orang', x3 + 20, cy + 3.5);
     });
     if (kIt.length > 3) { font('normal', 7.5); col(MUTED); doc.text(wrap('Lainnya: ' + kIt.slice(3).map(function(it){ return (LBL[it.t] || it.t) + ' (' + it.t + ') ' + it.n + ' orang'; }).join(', '), x0 + w0 - x3 - 2, 'normal', 7.5), x3, py + 23 + 3 * 17 - 4); }
-    y += hC + 4;
+    y += hC + 6;
+    // D. Pertanyaan tambahan (kolom yang ditambah tim di Google Sheet), dua per baris
+    var XQ = Kd.X || [];
+    if (XQ.length) {
+      font('bold', 9.5); col(INK); need(34); doc.text('D. Pertanyaan Tambahan', x0, y); y += 3;
+      var hw = (w0 - 8) / 2;
+      for (var xi = 0; xi < XQ.length; xi += 2) {
+        var pairQ = XQ.slice(xi, xi + 2).map(function(q){
+          var it = nz(R[q.k]).sort(function(p, r){ return r.n - p.n; }), top = it.slice(0, 5);
+          if (it.length > 5) top.push({ t: 'Lainnya (' + (it.length - 5) + ')', n: it.slice(5).reduce(function(t, x){ return t + x.n; }, 0) });
+          return { q: q, items: top, total: R[q.k].total, title: wrap(q.t, hw - 6, 'bold', 9).slice(0, 2) };
+        });
+        var hX = Math.max.apply(null, pairQ.map(function(p){ return 12 + p.title.length * 4 + p.items.length * 9; }));
+        panel(hX); py = y;
+        pairQ.forEach(function(p, k){
+          var xx = x0 + 3 + k * (hw + 2);
+          font('bold', 9); col(INK); doc.text(p.title, xx, py + 6);
+          font('normal', 7.5); col(MUTED); doc.text(p.total + ' jawaban', xx, py + 6 + p.title.length * 4);
+          bars(p.items, p.total, xx, py + 11 + p.title.length * 4, hw - 6, 6);
+        });
+        y += hX + 4;
+      }
+    }
     font('italic', 7.5); col(MUTED); doc.text('Dari ' + V.length + ' responden. Persentase dihitung dari yang menjawab tiap pertanyaan.', x0, y); y += 3;
   }
   return doc;
@@ -5387,7 +5413,7 @@ function normHp(v){
   return t.slice(0, 20);
 }
 function isHpLike(v){ return /^(\+?62|0)?8\d{7,12}$/.test(String(v || '').replace(/[\s.\-()]/g, '')); }
-var K = { ev: null, q: [], rows: [], kamus: {}, kamusNew: [], dirty: false, all: false, onlyRed: false, ignored: [] };
+var K = { ev: null, q: [], rows: [], kamus: {}, kamusNew: [], dirty: false, all: false, onlyRed: false, ignored: [], B: null };
 function konsKey(k, raw){ return k + '|' + (low(raw) || '-kosong-'); }
 /* Rapikan satu isian. Hasil: nilai baku, '' (sengaja kosong) atau null (perlu dibetulkan). */
 function konsNorm(k, raw, seen){
@@ -5496,129 +5522,144 @@ $('kEvent').addEventListener('change', function(){
       .then(function(ok){ if (ok) doit(); else sel.value = K.ev ? K.ev.event_id : ''; });
   } else doit();
 });
-function konsLoad(id){
-  K.ev = id ? findEvent(id) : null; K.rows = []; K.dirty = false; K.all = false; K.onlyRed = false; K.ignored = []; K.kamusNew = [];
-  $('kCharts').innerHTML = '';
+/* Data Konsumen diisi tim di Google Sheet (satu file per area, satu tab per event). Web membaca ulang datanya
+   setiap kali halaman ini dibuka lagi, lalu merekap dengan logika yang sama (pria = Laki-laki, dst). */
+var KONS_KONTAK = /alamat|address|e-?mail|surel|rekening|\bnik\b|ktp|instagram|\big\b|tiktok|facebook|\bfb\b|twitter|akun|username|password|kata sandi|no\.? ?rek/i;
+function konsBuild(ev, res){
+  var Q = konsQuestions(ev);
+  var save = K.kamus, saveQ = K.q, saveEv = K.ev;
+  K.kamus = {}; (res.kamus || []).forEach(function(x){ K.kamus[x.kolom + '|' + x.teks] = x.jadi; });
+  K.q = Q; K.ev = ev;
+  var rows = res.rows || [], seen = {}, X = [], skipped = [], bad = [];
+  var names = ((res.sheet && res.sheet.extra) || []).slice();
+  rows.forEach(function(r){ Object.keys(r.ekstra || {}).forEach(function(k){ if (names.indexOf(k) < 0) names.push(k); }); });
+  names.forEach(function(nm){
+    var v = rows.map(function(r){ return String((r.ekstra || {})[nm] || '').trim(); }).filter(Boolean);
+    if (!v.length) return;
+    if (KONS_KONTAK.test(nm)) { skipped.push(nm + ' (data kontak)'); return; }
+    if (/^(timestamp|cap waktu|waktu|tanggal|tgl|jam|no|no\.|nomor|#)$/i.test(nm.trim())) { skipped.push(nm + ' (waktu atau nomor)'); return; }
+    var d = {}; v.forEach(function(x){ d[sq(x)] = 1; });
+    if (v.length >= 8 && Object.keys(d).length > v.length * 0.8) { skipped.push(nm + ' (jawabannya hampir semua berbeda)'); return; }
+    X.push({ k: 'x:' + nm, s: nm, t: nm, o: null, extra: true });
+  });
+  var seenX = {};
+  var vals = rows.map(function(r, i){
+    var o = { baris: r.baris || i + 2, bad: {} };
+    Q.forEach(function(q){
+      var raw = String(r[q.k] === undefined || r[q.k] === null ? '' : r[q.k]).trim();
+      if (!raw) { o[q.k] = ''; return; }
+      var v = konsNorm(q.k, raw, seen);
+      if (v === null) { o[q.k] = raw; o.bad[q.k] = 1; bad.push({ baris: o.baris, s: q.s, raw: raw }); }
+      else o[q.k] = v;
+    });
+    X.forEach(function(q){
+      var raw = String((r.ekstra || {})[q.s] || '').replace(/\s+/g, ' ').trim(), key = sq(raw);
+      o[q.k] = raw ? (seenX[q.k + '|' + key] || (seenX[q.k + '|' + key] = raw)) : '';
+    });
+    if (r.nama !== undefined) o.nama = String(r.nama || '').replace(/\s+/g, ' ').trim();
+    if (r.no_hp !== undefined) o.no_hp = normHp(r.no_hp);
+    if (r.ekstra) o.ekstra = r.ekstra;
+    return o;
+  });
+  K.kamus = save; K.q = saveQ; K.ev = saveEv;
+  return { Q: Q.concat(X), base: Q, X: X, vals: vals, bad: bad, skipped: skipped, sheet: res.sheet || null, pribadi: res.pribadi !== false };
+}
+function konsLoad(id, quiet){
+  if (!quiet || !K.ev || K.ev.event_id !== id) { K.ev = id ? findEvent(id) : null; K.B = null; K.all = false; K.onlyRed = false; }
+  if (!quiet) $('kCharts').innerHTML = '';
   if (!K.ev) { renderKons(); return; }
   K.q = konsQuestions(K.ev);
+  K.loading = true; K.lastLoad = Date.now();
   renderKons();
-  busy(true, 'Memuat data konsumen…');
+  if (!quiet) busy(true, 'Memuat data konsumen…');
   api('konsumen', { event_id: id }, { retry: 2 }).then(function(res){
     if (!K.ev || K.ev.event_id !== id) return;
-    K.kamus = {}; (res.kamus || []).forEach(function(x){ K.kamus[x.kolom + '|' + x.teks] = x.jadi; });
-    K.pribadi = res.pribadi !== false;
-    K.rows = (res.rows || []).map(function(r){ var raw = {}; K.q.forEach(function(q){ raw[q.k] = r[q.k] || ''; if (!raw[q.k]) K.kamus[konsKey(q.k, '')] = ''; }); raw.nama = r.nama || ''; raw.no_hp = r.no_hp || ''; return { raw: raw, saved: true }; });
-    konsDerive(); renderKons();
-    if (K.rows.length) renderKonsCharts($('kCharts'), K.q, K.rows.map(function(r){ return r.val; }), K.ev, true);
-  }).catch(function(err){ if (err.code !== 'AUTH') toast(err.message, true); }).then(function(){ busy(false); });
+    K.B = konsBuild(K.ev, res);
+    var ev = findEvent(id); if (ev) { ev.n_konsumen = K.B.vals.length; if (res.sheet) ev.kons_sheet = true; saveCache(); }
+    renderKons();
+    $('kCharts').innerHTML = '';
+    if (K.B.vals.length) renderKonsCharts($('kCharts'), K.B.Q, K.B.vals, K.ev, true);
+  }).catch(function(err){ if (err.code !== 'AUTH') toast(err.message, true); })
+    .then(function(){ K.loading = false; if (!quiet) busy(false); if (K.ev && K.ev.event_id === id) renderKons(); });
 }
-$('kPaste').addEventListener('paste', function(e){
-  var t = (e.clipboardData || window.clipboardData);
-  if (!t) return;
-  e.preventDefault(); konsPaste(t.getData('text'));
+$('kOpen').addEventListener('click', function(){
+  if (!K.ev) return;
+  var id = K.ev.event_id, w = null;
+  try { w = window.open('', '_blank'); } catch (e) {}
+  if (w) { try { w.document.title = 'Membuka Google Sheet…'; w.document.body.innerHTML = '<p style="font:16px sans-serif;padding:24px">Membuka Google Sheet…</p>'; } catch (e) {} }
+  busy(true, K.ev.kons_sheet ? 'Membuka Google Sheet…' : 'Membuat tab Google Sheet untuk event ini…');
+  api('konsSheet', { event_id: id }, { retry: 1 }).then(function(res){
+    K.url = res.url; K.urlFor = id;
+    var ev = findEvent(id); if (ev) { ev.kons_sheet = true; saveCache(); }
+    if (w && !w.closed) w.location.href = res.url; else if (!window.open(res.url, '_blank')) location.href = res.url;
+    if (res.note) toast(res.note, true); else if (res.created) toast('Tab "' + res.tab + '" dibuat di Google Sheet ' + res.file + '.');
+    K.opened = Date.now(); renderKons();
+  }).catch(function(err){ if (w && !w.closed) w.close(); if (err.code !== 'AUTH') toast(err.message, true); })
+    .then(function(){ busy(false); });
 });
-$('kPaste').addEventListener('input', function(){
-  var v = this.value;
-  if (v.indexOf('\n') >= 0 || v.indexOf('\t') >= 0) { this.value = ''; konsPaste(v); }
-});
-$('kPasteBtn').addEventListener('click', function(){
-  var ta = $('kPaste');
-  if (navigator.clipboard && navigator.clipboard.readText) {
-    navigator.clipboard.readText().then(function(t){ if (t && t.trim()) konsPaste(t); else ta.focus(); }).catch(function(){ ta.focus(); toast('Tekan lama kotak di atas lalu pilih Tempel.'); });
-  } else { ta.focus(); toast('Tekan lama kotak di atas lalu pilih Tempel.'); }
-});
-$('kClear').addEventListener('click', function(){
-  if (!K.rows.length) return;
-  askYesNo({ title: 'Kosongkan tabel?', text: 'Semua baris di tabel dihapus dari layar. Data yang sudah tersimpan baru terhapus kalau Anda menekan Simpan.', yes: 'Ya, kosongkan', no: 'Tidak', danger: true })
-    .then(function(ok){ if (ok) { K.rows = []; K.dirty = true; renderKons(); } });
-});
+$('kReload').addEventListener('click', function(){ if (K.ev) konsLoad(K.ev.event_id); });
+/* Kembali dari tab Google Sheet: baca ulang sendiri. */
+function konsBack(){
+  if (S.view !== 'konsumen' || !K.ev || K.loading || document.hidden) return;
+  if (!(K.ev.kons_sheet || K.opened)) return;
+  if (Date.now() - (K.lastLoad || 0) < 4000 && !((K.opened || 0) > (K.lastLoad || 0))) return;
+  konsLoad(K.ev.event_id, true);
+}
+window.addEventListener('focus', konsBack);
+document.addEventListener('visibilitychange', konsBack);
 $('kMore').addEventListener('click', function(){ K.all = !K.all; renderKons(); });
 $('kRed').addEventListener('click', function(){ K.onlyRed = !K.onlyRed; renderKons(); });
-$('kSave').addEventListener('click', function(){
-  $('kErr').textContent = '';
-  if (!K.ev) { $('kErr').textContent = 'Pilih event dulu.'; return; }
-  var bad = konsBad();
-  if (bad) { $('kErr').textContent = bad + ' isian merah perlu dibetulkan dulu.'; K.onlyRed = true; renderKons(); return; }
-  var id = K.ev.event_id, rows = K.rows.map(function(r){ var o = {}; K.q.forEach(function(q){ o[q.k] = r.val[q.k] || ''; }); o.nama = r.val.nama || ''; o.no_hp = r.val.no_hp || ''; return o; });
-  $('kSave').disabled = true; busy(true, 'Menyimpan ' + rows.length + ' data konsumen…');
-  api('saveKonsumen', { event_id: id, rows: rows, kamus: K.kamusNew }, { retry: 2 }).then(function(res){
-    K.dirty = false; K.kamusNew = [];
-    var ev = findEvent(id); if (ev) ev.n_konsumen = res.count; saveCache();
-    toast(res.count + ' data konsumen tersimpan.');
-    renderKons(); fillKonsEvents();
-    renderKonsCharts($('kCharts'), K.q, K.rows.map(function(r){ return r.val; }), K.ev, true);
-  }).catch(function(e){ if (e.code !== 'AUTH') $('kErr').textContent = e.message; }).then(function(){ busy(false); $('kSave').disabled = false; });
-});
-function konsFix(k, raw, value){
-  var kk = konsKey(k, raw);
-  K.kamus[kk] = value;
-  K.kamusNew = K.kamusNew.filter(function(x){ return !(x.kolom === k && x.teks === (low(raw) || '-kosong-')); });
-  K.kamusNew.push({ kolom: k, teks: low(raw) || '-kosong-', jadi: value });
-  K.dirty = true; konsDerive(); renderKons();
-}
 function renderKons(){
   if (S.view !== 'konsumen') return;
   var has = !!K.ev;
   $('kBody').classList.toggle('hidden', !has);
-  if (!has) { $('kInfo').textContent = 'Pilih event, lalu tempel (paste) tabel data konsumen dari Excel atau Google Sheet.'; return; }
-  var b = groupOf(K.ev.brand);
+  if (!has) { $('kInfo').textContent = 'Pilih event. Tim mengisi data konsumen di Google Sheet, lalu kembali ke sini untuk melihat rekapnya.'; return; }
+  var b = groupOf(K.ev.brand), B = K.B, sh = B && B.sheet;
   $('kInfo').textContent = fmtRange(K.ev.tgl_mulai, K.ev.tgl_selesai) + ' · ' + K.ev.area + (b ? ' · ' + b : '') + '. ' + K.q.length + ' pertanyaan' +
     (isDmGroup(b) ? ', termasuk pertanyaan Passionville.' : '.');
-  var bad = konsBad(), n = K.rows.length;
-  if (!bad) { K.onlyRed = false; if (/merah/.test($('kErr').textContent)) $('kErr').textContent = ''; }
+  $('kOpen').disabled = !K.ev.can_report; $('kOpen').classList.toggle('hidden', !K.ev.can_report);
+  var hint = $('kSheetHint');
+  hint.textContent = !K.ev.can_report ? 'Hanya akun area ' + K.ev.area + ' dan Regional yang bisa mengisi data konsumen event ini.' :
+    (sh && sh.tab) || K.ev.kons_sheet ? 'Data diisi di tab ' + (sh && sh.tab ? '"' + sh.tab + '" ' : '') + 'Google Sheet area ' + K.ev.area + '. Setelah selesai, tutup tab Sheet dan kembali ke sini: data dibaca ulang otomatis. Judul kolom boleh diganti, kolom tambahan ikut jadi grafik.' :
+    'Belum ada tab Google Sheet untuk event ini. Tekan "Isi di Google Sheet": tab dibuat otomatis dengan judul kolom siap isi' + (B && B.vals.length ? ', dan ' + B.vals.length + ' data yang sudah ada ikut dipindah.' : '.');
+  var wn = $('kWarn'); wn.textContent = sh && sh.warn ? sh.warn : ''; wn.classList.toggle('hidden', !(sh && sh.warn));
   var st = $('kStat'); st.innerHTML = '';
-  if (!n) st.appendChild(el('span', {text: 'Belum ada data. Salin tabel dari Excel atau Google Sheet (judul kolom boleh ikut), lalu tempel di kotak di atas.'}));
+  var t = $('kTable'); t.innerHTML = '';
+  if (!B) { st.appendChild(el('span', {class: 'hint', text: K.loading ? 'Memuat…' : ''})); $('kMore').classList.add('hidden'); $('kRed').classList.add('hidden'); return; }
+  var n = B.vals.length, target = Number(K.ev.target_responden) || 30, nb = B.bad.length;
+  if (!nb) K.onlyRed = false;
+  if (!n) st.appendChild(el('span', {text: 'Belum ada data konsumen.'}));
   else {
     st.appendChild(el('b', {text: n + ' konsumen'}));
-    st.appendChild(document.createTextNode(bad ? ' · ' : ' · semua isian cocok'));
-    if (bad) st.appendChild(el('span', {class: 'bad', text: bad + ' isian merah perlu dibetulkan'}));
-    if (K.dirty) st.appendChild(el('span', {class: 'warn', text: ' · belum disimpan'}));
-    if (n < 20) st.appendChild(el('div', {class: 'hint', text: 'Pengingat: minimal 20 data, kurang ' + (20 - n) + '. Tetap bisa disimpan.'}));
-    if (K.ignored.length) st.appendChild(el('div', {class: 'hint', text: 'Tidak disimpan: ' + K.ignored.join(', ') + '.'}));
+    st.appendChild(document.createTextNode(nb ? ' · ' : ' · semua jawaban dikenali'));
+    if (nb) st.appendChild(el('span', {class: 'bad', text: nb + ' jawaban belum dikenali (merah), betulkan di Google Sheet'}));
+    if (K.loading) st.appendChild(el('span', {class: 'hint', text: ' · memuat ulang…'}));
   }
-  var t = $('kTable'); t.innerHTML = '';
-  t.appendChild(el('thead', null, [el('tr', null, [el('th', {text: 'No'})].concat(KONS_PRIBADI.map(function(p){ return el('th', {text: p.s}); }), K.q.map(function(q){ return el('th', {text: q.s, title: q.t}); }), [el('th', {text: ''})]))]));
-  var tb = el('tbody');
-  var dl = el('datalist', {id: 'kMerekList'});
-  var mk = {}; K.rows.forEach(function(r){ if (r.val && r.val.merek_rokok) mk[r.val.merek_rokok] = 1; });
-  Object.keys(MEREK_ALIAS).concat(Object.keys(mk)).forEach(function(x, i, a){ if (a.indexOf(x) === i) dl.appendChild(el('option', {value: x})); });
-  var shown = 0, limit = K.all ? 1e9 : 10;
-  K.rows.forEach(function(r, i){
-    var red = K.q.some(function(q){ return r.val[q.k] === null; });
+  if (n < target) st.appendChild(el('div', {class: 'hint', text: 'Pengingat: target ' + target + ' data, ' + (n ? 'kurang ' + (target - n) + '.' : 'belum ada yang terisi.')}));
+  if (nb) st.appendChild(el('div', {class: 'hint', text: 'Belum dikenali: ' + B.bad.slice(0, 6).map(function(x){ return 'baris ' + x.baris + ' ' + x.s + ' "' + x.raw + '"'; }).join('; ') + (nb > 6 ? '; dan ' + (nb - 6) + ' lagi' : '') + '.'}));
+  if (B.skipped.length) st.appendChild(el('div', {class: 'hint', text: 'Tidak dijadikan grafik: ' + B.skipped.join(', ') + '.'}));
+  if (!n) { $('kMore').classList.add('hidden'); $('kRed').classList.add('hidden'); return; }
+  var P = B.pribadi ? KONS_PRIBADI : [];
+  t.appendChild(el('thead', null, [el('tr', null, [el('th', {text: 'Baris'})].concat(P.map(function(p){ return el('th', {text: p.s}); }), B.Q.map(function(q){ return el('th', {text: q.s, title: q.t}); })))]));
+  var tb = el('tbody'), shown = 0, limit = K.all ? 1e9 : 10;
+  B.vals.forEach(function(v){
+    var red = Object.keys(v.bad).length > 0;
     if (K.onlyRed && !red) return;
     if (!red && shown >= limit) return;
     if (!red) shown++;
-    var tr = el('tr', {class: red ? 'redrow' : ''}, [el('td', {text: i + 1})].concat(KONS_PRIBADI.map(function(p){ var v = r.val[p.k]; return el('td', {text: v || '-', class: v ? 'kp' : 'muted'}); })));
-    K.q.forEach(function(q){
-      var v = r.val[q.k], raw = r.raw[q.k];
-      if (v !== null) { tr.appendChild(el('td', {text: v === '' ? '(kosong)' : v, class: v === '' ? 'muted' : '', title: raw && raw !== v ? 'Ditulis: ' + raw : ''})); return; }
-      var td = el('td', {class: 'x'});
-      if (q.o) {
-        var s = el('select', {'aria-label': 'Betulkan ' + q.s + ' baris ' + (i + 1)});
-        s.appendChild(el('option', {value: '__', text: (raw ? '"' + raw + '"' : 'Kosong') + ' ?'}));
-        q.o.forEach(function(o){ s.appendChild(el('option', {value: o, text: o})); });
-        s.appendChild(el('option', {value: '', text: 'Biarkan kosong'}));
-        s.addEventListener('change', function(){ if (s.value !== '__') konsFix(q.k, raw, s.value); });
-        td.appendChild(s);
-      } else {
-        var inp = el('input', {type: 'text', list: 'kMerekList', placeholder: 'Isi merek', 'aria-label': 'Isi ' + q.s + ' baris ' + (i + 1)});
-        inp.addEventListener('change', function(){ konsFix(q.k, raw, merekCanon(inp.value) || ''); });
-        td.appendChild(inp);
-      }
-      tr.appendChild(td);
+    var tr = el('tr', {class: red ? 'redrow' : ''}, [el('td', {text: v.baris})].concat(P.map(function(p){ var x = v[p.k]; return el('td', {text: x || '-', class: x ? 'kp' : 'muted'}); })));
+    B.Q.forEach(function(q){
+      var x = v[q.k];
+      tr.appendChild(el('td', {text: x === '' ? '(kosong)' : x, class: v.bad[q.k] ? 'x' : x === '' ? 'muted' : '', title: v.bad[q.k] ? 'Belum dikenali, betulkan di Google Sheet' : ''}));
     });
-    tr.appendChild(el('td', null, [el('button', {class: 'rmx', type: 'button', text: '✕', 'aria-label': 'Hapus baris ' + (i + 1), onclick: function(){ K.rows.splice(i, 1); K.dirty = true; renderKons(); }})]));
     tb.appendChild(tr);
   });
-  if (!n) tb.appendChild(el('tr', null, [el('td', {colspan: String(K.q.length + 4), class: 'hint', text: 'Tabel kosong'})]));
   t.appendChild(tb);
-  t.appendChild(dl);
-  var hidden = n - shown - K.rows.filter(function(r){ return K.q.some(function(q){ return r.val[q.k] === null; }); }).length;
+  var redRows = B.vals.filter(function(v){ return Object.keys(v.bad).length; }).length, hidden = n - shown - redRows;
   $('kMore').classList.toggle('hidden', !(hidden > 0 || K.all) || K.onlyRed);
   $('kMore').textContent = K.all ? 'Tampilkan 10 baris saja' : 'Tampilkan semua ' + n + ' baris';
-  $('kRed').classList.toggle('hidden', !bad && !K.onlyRed);
-  $('kRed').textContent = K.onlyRed ? 'Tampilkan semua baris' : 'Hanya yang merah (' + bad + ')';
-  $('kSave').disabled = !K.ev.can_report;
+  $('kRed').classList.toggle('hidden', !redRows && !K.onlyRed);
+  $('kRed').textContent = K.onlyRed ? 'Tampilkan semua baris' : 'Hanya yang merah (' + redRows + ' baris)';
 }
 /* Grafik rekap: pie per pertanyaan, batang untuk kualitas event (seperti Google Form). */
 var KONS_WARNA = ['#3366cc', '#dc3912', '#ff9900', '#109618', '#990099', '#0099c6', '#dd4477', '#66aa00', '#b82e2e', '#316395', '#994499', '#22aa99'];
@@ -5714,23 +5755,23 @@ function konsExcel(ev, Q, vals){
 /* Rekap data konsumen di detail event (dimuat saat detail dibuka, hanya kalau ada datanya). */
 function konsumenSection(ev){
   var n = ev.n_konsumen || 0;
-  if (!n && !(ev.can_report && ev.status !== 'Batal' && ev.tgl_mulai <= (S.today || isoToday()))) return null;
+  if (!n && !ev.kons_sheet && !(ev.can_report && ev.status !== 'Batal' && ev.tgl_mulai <= (S.today || isoToday()))) return null;
   var sec = el('div', {class: 'sec'}, [el('h4', {text: 'Data konsumen'})]);
   var box = el('div');
-  if (n) {
-    box.appendChild(el('div', {class: 'hint', text: 'Memuat rekap ' + n + ' data…'}));
+  if (n || ev.kons_sheet) {
+    box.appendChild(el('div', {class: 'hint', text: 'Memuat rekap' + (n ? ' ' + n + ' data' : '') + '…'}));
     api('konsumen', { event_id: ev.event_id }, { retry: 2 }).then(function(res){
-      var Q = konsQuestions(ev);
-      var save = K.kamus; K.kamus = {}; var saveQ = K.q, saveEv = K.ev; K.q = Q; K.ev = ev;
-      var seen = {};
-      var vals = (res.rows || []).map(function(r){ var o = {}; Q.forEach(function(q){ o[q.k] = r[q.k] ? konsNorm(q.k, r[q.k], seen) || r[q.k] : ''; }); if (res.pribadi) { o.nama = r.nama || ''; o.no_hp = r.no_hp || ''; } return o; });
-      K.kamus = save; K.q = saveQ; K.ev = saveEv;
-      renderKonsCharts(box, Q, vals, ev, true);
+      var B = konsBuild(ev, res);
+      box.innerHTML = '';
+      if (B.sheet && B.sheet.warn) box.appendChild(el('div', {class: 'kwarn', text: B.sheet.warn}));
+      if (!B.vals.length) box.appendChild(el('p', {class: 'hint', text: 'Belum ada data konsumen.'}));
+      else { var cb = el('div'); box.appendChild(cb); renderKonsCharts(cb, B.Q, B.vals, ev, true); }
+      if (B.bad.length && ev.can_report) box.appendChild(el('p', {class: 'hint', text: B.bad.length + ' jawaban belum dikenali, betulkan di Google Sheet (lihat halaman Data Konsumen).'}));
     }).catch(function(err){ box.innerHTML = ''; box.appendChild(el('p', {class: 'hint', text: err.message})); });
   } else box.appendChild(el('p', {class: 'hint', text: 'Belum ada data konsumen.'}));
   sec.appendChild(box);
   if (ev.can_report && ev.status !== 'Batal') sec.appendChild(el('div', {class: 'acts', style: 'justify-content:flex-start;margin-top:8px'}, [
-    el('button', {class: 'btn ghost small', type: 'button', text: n ? 'Ubah data konsumen' : 'Isi Data Konsumen', onclick: function(){ goKonsumen(ev.event_id); }})]));
+    el('button', {class: 'btn ghost small', type: 'button', text: n || ev.kons_sheet ? 'Buka Data Konsumen' : 'Isi Data Konsumen', onclick: function(){ goKonsumen(ev.event_id); }})]));
   return sec;
 }
 function goKonsumen(id){ S.kWant = id; if (K.ev && K.ev.event_id !== id && !K.dirty) K.ev = null; go('konsumen'); if (S.view === 'konsumen') fillKonsEvents(); }
