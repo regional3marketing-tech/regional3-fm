@@ -583,7 +583,7 @@
     <nav class="side-nav" id="nav">
       <button class="nv" data-v="dash"><span class="ic"><svg><use href="#ic-dash"/></svg></span>Dashboard</button>
       <button class="nv" data-v="wbs" id="navWbs"><span class="ic"><svg><use href="#ic-wbs"/></svg></span>WBS</button>
-      <button class="nv" data-v="cetak" id="navCetak"><span class="ic"><svg><use href="#ic-cam"/></svg></span>Cetak Foto</button>
+      <button class="nv" data-v="cetak" id="navCetak"><span class="ic"><svg><use href="#ic-cam"/></svg></span>Wismilak Cetak</button>
       <div class="sec-t">Event</div>
       <button class="nv on" data-v="kalender"><span class="ic"><svg><use href="#ic-cal"/></svg></span>Kalender Event</button>
       <button class="nv" data-v="plan" id="navPlan"><span class="ic"><svg><use href="#ic-plus"/></svg></span>Input Plan</button>
@@ -804,7 +804,7 @@
 
 
 
-    <!-- Cetak Foto: kolase foto untuk dicetak. Semua di browser ini, tidak disimpan ke Sheet atau Drive. -->
+    <!-- Wismilak Cetak: kolase foto untuk dicetak. Semua di browser ini, tidak disimpan ke Sheet atau Drive. -->
     <div id="v-cetak" class="view hidden">
       <div class="card cf-card">
         <h3>1. Foto</h3>
@@ -1493,7 +1493,7 @@ function startApp(user, areas, metrics, brands, view, rayons){
 function validView(v){ return !!(TITLES[v] && (v !== 'plan' || canEditRole()) && (v !== 'actual' || canEditRole()) && (v !== 'konsumen' || canEditRole()) && (['loghist', 'akunreg', 'godset'].indexOf(v) < 0 || isGod())); }
 
 /* ================= NAVIGASI ================= */
-var TITLES = { kalender: 'Kalender Event', actual: 'Isi Actual', telat: 'Telat Report', plan: 'Input Plan', dash: 'Dashboard', akun: 'Profil', wbs: 'WBS', konsumen: 'Data Konsumen', loghist: 'Log in History', akunreg: 'Register Akun', godset: 'Kendali GOD', cetak: 'Cetak Foto' };
+var TITLES = { kalender: 'Kalender Event', actual: 'Isi Actual', telat: 'Telat Report', plan: 'Input Plan', dash: 'Dashboard', akun: 'Profil', wbs: 'WBS', konsumen: 'Data Konsumen', loghist: 'Log in History', akunreg: 'Register Akun', godset: 'Kendali GOD', cetak: 'Wismilak Cetak' };
 Array.prototype.forEach.call(document.querySelectorAll('#nav .nv[data-v]'), function(b){
   b.addEventListener('click', function(){ go(b.getAttribute('data-v')); });
 });
@@ -6441,7 +6441,7 @@ function cfExport(kind){
   var L = cfLayout();
   Promise.resolve((kind === 'pdf' ? KOL.buildPdf : KOL.buildXlsx)(L, CF_SRC, CF.title, cfProg)).then(function(parts){
     var blob = new Blob(parts, { type: kind === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    var name = 'CetakFoto_' + L.paper.name + '_' + L.perRow + 'perBaris_' + cfStamp() + (kind === 'pdf' ? '.pdf' : '.xlsx');
+    var name = 'WismilakCetak_' + L.paper.name + '_' + L.perRow + 'perBaris_' + cfStamp() + (kind === 'pdf' ? '.pdf' : '.xlsx');
     $('cfProg').classList.add('hidden');
     if (CF.lastUrl) URL.revokeObjectURL(CF.lastUrl);
     CF.lastUrl = URL.createObjectURL(blob);
