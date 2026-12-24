@@ -675,7 +675,7 @@
           <label class="f"><span>Area</span><select id="pArea" required></select></label>
           <label class="f"><span>Grup brand</span><select id="pBrand"></select></label>
         </div>
-        <div class="f" id="pWbsWrap"><span>No WBS <i>(wajib; budget diisi dulu di menu WBS)</i></span>
+        <div class="f" id="pWbsWrap"><span>No WBS <i id="pWbsHint">(wajib; budget diisi dulu di menu WBS)</i></span>
           <select id="pWbs" aria-label="No WBS"></select><div class="wbs-note" id="pWbsNote" aria-live="polite"></div></div>
         <label class="f" id="pDokWrap"><span>No. dokumen eDoc <i id="pDokHint">(opsional)</i></span><input type="text" id="pDok" maxlength="60"></label>
         <div class="lbox"><div class="lt">PIC <i>(bisa lebih dari satu)</i></div><div id="pPics"></div>
@@ -1779,7 +1779,7 @@ function renderEventDetail(ev){
   add('Jam', ev.jam);
   add('Lokasi', ev.lokasi);
   add('Grup brand', ev.brand ? groupOf(ev.brand) : '');
-  add('No WBS', ev.no_wbs || (ev.status !== 'Batal' ? 'Belum diisi' : ''));
+  add('No WBS', ev.no_wbs || (isBlitz(ev) ? 'Tanpa WBS' : ev.status !== 'Batal' ? 'Belum diisi' : ''));
   add('No. dokumen', ev.no_dokumen);
   if ((ev.pics || []).length) add('PIC', ev.pics.length > 1 ? ul(ev.pics) : ev.pics[0]); else add('PIC', ev.pic);
   if ((ev.material || []).length) add('Material promosi', ul(ev.material.map(function(m){ return m.nama + (m.qty !== null && m.qty !== undefined ? ' : ' + num(m.qty) : ''); })));
@@ -2321,10 +2321,10 @@ function openActualForm(ev){
     fWbsNote.textContent = 'Sisa budget WBS ' + w.no_wbs + ': ' + rp(w.sisa) + ' · budget event ini ' + rp(add);
     return null;
   }
-  function fillActWbs(){ fillWbsSelect(fWbs, fWbsNote, ev.area, ev.brand, fWbs.value || ev.no_wbs || '', { ev: ev, after: function(){ wbsCheckAct(); snap0 = actSnap(); },
+  function fillActWbs(){ fillWbsSelect(fWbs, fWbsNote, ev.area, ev.brand, fWbs.value || ev.no_wbs || '', { ev: ev, optional: isBlitz(ev), after: function(){ wbsCheckAct(); snap0 = actSnap(); },
     goWbs: function(a, g){ leaveTo(function(){ closeAllModals(); goWbsMenu(a, g); }); } }); wbsCheckAct(); }
   fWbs.addEventListener('change', wbsCheckAct);
-  body.appendChild(el('div', {class: 'f'}, [el('span', null, ['No WBS ', el('i', {text: ev.no_wbs ? '' : '(belum diisi, wajib dipilih)'})]), fWbs, fWbsNote]));
+  body.appendChild(el('div', {class: 'f'}, [el('span', null, ['No WBS ', el('i', {text: isBlitz(ev) ? '(tidak wajib untuk Blitz)' : ev.no_wbs ? '' : '(belum diisi, wajib dipilih)'})]), fWbs, fWbsNote]));
   var nk = ev.n_konsumen || 0, tResp = Number(ev.target_responden) || 30;
   var fTResp = el('input', {type: 'number', min: '0', inputmode: 'numeric', placeholder: '30', 'aria-label': 'Target responden',
     value: ev.target_responden !== null && ev.target_responden !== undefined ? ev.target_responden : ''});
@@ -2524,7 +2524,7 @@ function openActualForm(ev){
   submit.addEventListener('click', function(){
     err.textContent = '';
     if (!fRayon.value) { err.textContent = 'Pilih rayon event ini dulu.'; fRayon.focus(); return; }
-    if (!fWbs.value) { err.textContent = 'Pilih No WBS event ini dulu. Kalau belum ada, isi dulu budget WBS-nya di menu WBS.'; fWbs.focus(); return; }
+    if (!fWbs.value && !isBlitz(ev)) { err.textContent = 'Pilih No WBS event ini dulu. Kalau belum ada, isi dulu budget WBS-nya di menu WBS.'; fWbs.focus(); return; }
     var wo = wbsCheckAct(); if (wo) { err.textContent = 'Ditolak. ' + wo; return; }
     var trials = readTrials();
     for (var ti = 0; ti < trials.length; ti++) {
@@ -2932,10 +2932,11 @@ function setJenis(j){
   $('pJenis').value = j === 'Blitz' ? 'Blitz' : 'Event';
   Array.prototype.forEach.call(document.querySelectorAll('#pJenisSeg button'), function(b){ b.classList.toggle('on', b.getAttribute('data-j') === planJenis()); });
   $('pDokHint').textContent = planJenis() === 'Blitz' ? '(tidak wajib untuk Blitz)' : '(opsional)';
+  $('pWbsHint').textContent = planJenis() === 'Blitz' ? '(tidak wajib untuk Blitz)' : '(wajib; budget diisi dulu di menu WBS)';
   renumberItems();
 }
 Array.prototype.forEach.call(document.querySelectorAll('#pJenisSeg button'), function(b){
-  b.addEventListener('click', function(){ setJenis(b.getAttribute('data-j')); });
+  b.addEventListener('click', function(){ setJenis(b.getAttribute('data-j')); refreshPlanWbs(); });
 });
 function listRow(box, inputs, onRemove){
   var row = el('div', {class: 'lrow'}, inputs.concat([el('button', {type: 'button', class: 'rmx', 'aria-label': 'Hapus baris', text: '✕', onclick: function(){
@@ -3179,7 +3180,7 @@ $('planForm').addEventListener('submit', function(e){
   if (!$('pBrand').value) { $('pErr').textContent = 'Pilih grup brand ' + planJenis().toLowerCase() + '.'; return; }
   var selW = $('pWbs').value ? wbsByNo($('pWbs').value) : null;
   if (!$('pWbs').value || $('pWbs').disabled || (selW && (selW.area !== $('pArea').value || bkey(selW.grup) !== bkey(groupOf($('pBrand').value))))) { S.planWbsWant = ''; refreshPlanWbs(); }
-  if (!$('pWbs').value) { $('pErr').textContent = 'Pilih No WBS. Kalau belum ada, isi dulu budget WBS-nya di menu WBS.'; $('pWbs').focus(); return; }
+  if (!$('pWbs').value && planJenis() !== 'Blitz') { $('pErr').textContent = 'Pilih No WBS. Kalau belum ada, isi dulu budget WBS-nya di menu WBS.'; $('pWbs').focus(); return; }
   var wc = planWbsCheck();
   if (wc && wc.over) { $('pErr').textContent = 'Plan ditolak. ' + wbsOverMsg(wc.w, wc.sisa, wc.add); return; }
   var common = { area: $('pArea').value, jenis: planJenis(), brand: $('pBrand').value.trim(), no_dokumen: $('pDok').value.trim(), no_wbs: $('pWbs').value,
@@ -4659,7 +4660,7 @@ function renderRank(){
 
 /* ================= WBS (budget per nomor WBS, 24 Des) =================
    Budget diisi per area + grup brand + No WBS. Realisasi = jumlah budget plan event dengan WBS itu (event batal
-   tidak dihitung). No WBS wajib di Input Plan dan Isi Actual; plan yang melebihi sisa budget ditolak. */
+   tidak dihitung). No WBS wajib untuk Event di Input Plan dan Isi Actual, tidak wajib untuk Blitz; plan yang melebihi sisa budget ditolak. */
 S.wbs = null; S.wbsAt = 0; S.wArea = ''; S.wBrand = ''; S.wNo = '';
 var wbsP = null;
 function wkey(s){ return String(s || '').toUpperCase().replace(/\s+/g, ''); }
@@ -4700,6 +4701,11 @@ function fillWbsSelect(sel, note, area, grup, want, opts){
     var wv = wbsByNo(want);
     list = list.concat([wv || { no_wbs: want, sisa: null, area: area, grup: grup, missing: true }]);
   }
+  if (!list.length && opts.optional) {
+    sel.appendChild(el('option', {value: '', text: 'Tanpa No WBS'}));
+    note.textContent = 'Belum ada budget WBS untuk ' + area + ' · ' + groupOf(grup) + '. Blitz boleh disimpan tanpa No WBS.';
+    return;
+  }
   if (!list.length) {
     sel.appendChild(el('option', {value: '', text: 'Belum ada WBS'}));
     note.className = 'wbs-note bad';
@@ -4707,13 +4713,13 @@ function fillWbsSelect(sel, note, area, grup, want, opts){
     note.appendChild(el('button', {type: 'button', class: 'btn ghost small', text: 'Buka menu WBS', onclick: function(){ (opts.goWbs || goWbsMenu)(area, groupOf(grup)); }}));
     return;
   }
-  sel.appendChild(el('option', {value: '', text: 'Pilih No WBS'}));
+  sel.appendChild(el('option', {value: '', text: opts.optional ? 'Tanpa No WBS (tidak wajib untuk Blitz)' : 'Pilih No WBS'}));
   list.forEach(function(w){
     var s = w.missing ? null : wbsSisa(w, opts.ev);
     sel.appendChild(el('option', {value: w.no_wbs, text: w.no_wbs + (s === null ? '' : ' · sisa ' + rp(s))}));
   });
   if (want) sel.value = [].filter.call(sel.options, function(o){ return wkey(o.value) === wkey(want); }).map(function(o){ return o.value; })[0] || '';
-  else if (list.length === 1) sel.value = list[0].no_wbs;
+  else if (list.length === 1 && !opts.optional) sel.value = list[0].no_wbs;
 }
 function goWbsMenu(area, grup){
   S.wPrefill = { area: area, grup: grup };
@@ -4862,7 +4868,7 @@ function planEv(){ var id = $('pId').value; return id ? findEvent(id) : null; }
 function refreshPlanWbs(){
   if (!$('pWbs')) return;
   var want = S.planWbsWant !== undefined && S.planWbsWant !== null ? S.planWbsWant : $('pWbs').value;
-  fillWbsSelect($('pWbs'), $('pWbsNote'), $('pArea').value, $('pBrand').value, want, { ev: planEv(), after: updPlanWbsNote });
+  fillWbsSelect($('pWbs'), $('pWbsNote'), $('pArea').value, $('pBrand').value, want, { ev: planEv(), after: updPlanWbsNote, optional: planJenis() === 'Blitz' });
   if (S.wbs) S.planWbsWant = null;
   updPlanWbsNote();
 }
