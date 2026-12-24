@@ -280,6 +280,26 @@
   .dash-cards .l{font-size:12px;color:var(--ink2)}
   .tblwrap{overflow-x:auto;background:#fff;border-radius:var(--r);box-shadow:var(--sh)}
   .dtable{border-collapse:collapse;font-size:13px;min-width:760px;width:100%}
+  .godtable{min-width:680px}
+  #arCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (max-width:520px){ #arCards .kbox{padding:10px 10px} #arCards .kl{font-size:11px} #arCards .kn{font-size:20px} }
+  #gMasterWrap{max-height:460px;overflow:auto}
+  .godtable td:first-child,.godtable th:first-child{text-align:left}
+  .godtable td .sub{display:block;font-size:11px;color:var(--ink3);font-weight:500}
+  .godtable td.ac{white-space:nowrap}
+  .godtable td.ac .btn{margin:2px 4px 2px 0}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#cbd5e1;margin-right:6px;vertical-align:middle}
+  .dot.on{background:#16a34a;box-shadow:0 0 0 3px #dcfce7}
+  .gcard{margin-bottom:14px}
+  .gcard h3{margin:0 0 8px;font-size:16px}
+  .gcard textarea{width:100%}
+  .viewas-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#1e1b4b;color:#fff;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-weight:600}
+  .ann-bar{display:flex;gap:10px;align-items:flex-start;background:#fffbeb;border:1px solid #fcd34d;color:#78350f;border-radius:12px;padding:10px 12px;margin:0 0 12px}
+  .ann-bar .ann-t{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+  .ann-bar .ann-t b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  .ann-bar .ann-x{border:0;background:transparent;font-size:16px;cursor:pointer;color:#92400e;min-width:32px;min-height:32px}
+  .rec-note{text-align:center;font-size:12px;color:#64748b;margin:12px 0 0}
+  .pwshow{font:700 22px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:2px;background:#f1f5f9;border-radius:10px;padding:12px;text-align:center;user-select:all;overflow-wrap:anywhere}
   .dtable th,.dtable td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
   .dtable th{background:#f8fafc;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink2);font-weight:800}
   .dtable td:first-child,.dtable th:first-child{text-align:left;position:sticky;left:0;background:#fff}
@@ -520,6 +540,7 @@
     <div class="err" id="lgErr"></div>
     <button class="btn-signin" type="submit" id="lgBtn"><span id="lgBtnTxt">Sign In</span><svg class="i" style="width:18px;height:18px"><use href="#ic-arrow"/></svg></button>
 
+    <div class="rec-note">Login, jenis perangkat dan kegiatan di web ini dicatat.</div>
     <div class="copy"><svg><use href="#ic-shield"/></svg>FM Regional 3 • © 2026</div>
   </form>
 </section>
@@ -541,6 +562,10 @@
       <button class="nv" data-v="actual" id="navActual"><span class="ic"><svg><use href="#ic-cam"/></svg></span>Isi Actual</button>
       <button class="nv" data-v="konsumen" id="navKons"><span class="ic"><svg><use href="#ic-users"/></svg></span>Data Konsumen</button>
       <button class="nv" data-v="telat" id="navTelat"><span class="ic"><svg><use href="#ic-late"/></svg></span>Telat Report<span class="tag bad hidden" id="cTelat"></span></button>
+      <div class="sec-t god-only hidden">GOD</div>
+      <button class="nv god-only hidden" data-v="loghist"><span class="ic"><svg><use href="#ic-late"/></svg></span>Log in History</button>
+      <button class="nv god-only hidden" data-v="akunreg"><span class="ic"><svg><use href="#ic-users"/></svg></span>Register Akun</button>
+      <button class="nv god-only hidden" data-v="godset"><span class="ic"><svg><use href="#ic-shield"/></svg></span>Kendali GOD</button>
       <div class="sec-t">Akun</div>
       <button class="nv" data-v="akun"><span class="ic"><svg><use href="#ic-person"/></svg></span>Profil</button>
     </nav>
@@ -559,6 +584,8 @@
   </header>
 
   <main>
+    <div class="viewas-bar hidden" id="viewAsBar" role="status"><span id="viewAsTxt"></span><button class="btn small" id="viewAsBack" type="button">Kembali ke GOD</button></div>
+    <div class="ann-bar hidden" id="annBar" role="status"><span class="ann-i">📣</span><div class="ann-t"><b>Pengumuman</b><span id="annTxt"></span></div><button class="ann-x" id="annX" type="button" aria-label="Tutup pengumuman">✕</button></div>
     <!-- Kalender -->
     <div id="v-kalender" class="view">
       <div class="calbar">
@@ -747,6 +774,61 @@
       <p class="hint" style="margin:10px 2px">*% Ach = total trial dibagi seluruh target trial periode ini (yang batal tidak dihitung). Target milik grup brand di plan; trial diisi per SKU dan dijumlahkan ke grupnya. Terlaksana = tanggal selesai sudah lewat. Event dihitung di periode tanggal mulainya. Ketuk grup atau SKU untuk memfilter. Ketuk baris area untuk melihat rayonnya, ketuk baris rayon untuk melihat kalendernya. Event lama yang belum dipilih rayonnya masuk "Belum diisi"; rayonnya dipilih saat Isi Actual.</p>
     </div>
 
+
+    <!-- GOD: Log in History -->
+    <div id="v-loghist" class="view hidden">
+      <div class="filterbar">
+        <select id="lhUser" aria-label="Filter akun"></select>
+        <input type="date" id="lhFrom" aria-label="Dari tanggal">
+        <input type="date" id="lhTo" aria-label="Sampai tanggal">
+        <input type="search" id="lhQ" placeholder="Cari kegiatan" aria-label="Cari kegiatan">
+        <button class="btn small" id="lhGo" type="button">Tampilkan</button>
+      </div>
+      <div class="hint" id="lhInfo" style="margin:4px 2px 8px"></div>
+      <div class="tblwrap"><table class="dtable godtable" id="lhTable"></table></div>
+      <p class="hint" style="margin:10px 2px">Isi: login (dengan jenis perangkat), login gagal, dan kegiatan yang mengubah data. Tidak ada data lokasi.</p>
+    </div>
+
+    <!-- GOD: Register Akun -->
+    <div id="v-akunreg" class="view hidden">
+      <div class="calbar"><span class="spacer"></span><button class="btn ghost small" id="arReload" type="button">↻ Muat ulang</button><button class="btn small" id="arAdd" type="button">+ Tambah akun</button></div>
+      <div class="kbox-grid" id="arCards"></div>
+      <div class="tblwrap"><table class="dtable godtable" id="arTable"></table></div>
+      <p class="hint" style="margin:10px 2px">Online = ada kegiatan di web dalam 5 menit terakhir. Password lama tidak bisa dilihat siapa pun (disimpan sebagai kode). Ganti password membuat password baru yang tampil sekali; akun itu keluar dari semua perangkat.</p>
+    </div>
+
+    <!-- GOD: Kendali -->
+    <div id="v-godset" class="view hidden">
+      <div class="card gcard">
+        <h3>📣 Pengumuman untuk semua akun</h3>
+        <textarea id="gAnn" maxlength="500" rows="3" placeholder="Tulis pengumuman. Tampil sebagai banner di atas web semua akun sampai dihapus."></textarea>
+        <div class="hint" id="gAnnInfo"></div>
+        <div class="acts" style="justify-content:flex-start"><button class="btn small" id="gAnnSave" type="button">Tampilkan ke semua</button><button class="btn ghost small" id="gAnnClear" type="button">Hapus pengumuman</button></div>
+      </div>
+      <div class="card gcard">
+        <h3>👁 Lihat sebagai area</h3>
+        <div class="row2"><label class="f"><span>Area</span><select id="gViewArea" aria-label="Area"></select></label><div class="f" style="align-self:end"><button class="btn small" id="gViewGo" type="button">Buka sebagai area ini</button></div></div>
+        <div class="hint">Web tampil seperti akun area itu, hanya melihat (tidak bisa menyimpan). Tekan "Kembali ke GOD" di atas untuk kembali.</div>
+      </div>
+      <div class="card gcard">
+        <h3>♻ Event batal</h3>
+        <div class="hint">Event yang dibatalkan hilang dari web. Hanya GOD yang bisa menghidupkannya lagi (tercatat di Log in History).</div>
+        <div id="gBatal"></div>
+      </div>
+      <div class="card gcard">
+        <h3>🗂 Data master</h3>
+        <div class="seg" id="gMasterTab" style="text-transform:none;letter-spacing:0;margin:4px 0 10px"><button data-t="Brand" class="on">Brand (SKU dan grup)</button><button data-t="Rayon">Rayon</button></div>
+        <div class="acts" style="justify-content:flex-start;margin:0 0 8px"><button class="btn small" id="gMasterAdd" type="button">+ Tambah</button></div>
+        <div class="tblwrap" id="gMasterWrap"><table class="dtable godtable" id="gMasterTable"></table></div>
+        <div class="hint">Yang tidak dipakai lagi cukup dinonaktifkan (tidak dihapus) supaya event lama tetap aman. Budget WBS semua area diatur di menu <a href="#" id="gGoWbs">WBS</a>.</div>
+      </div>
+      <div class="card gcard">
+        <h3>💾 Cadangan data</h3>
+        <div class="hint">Semua tab di spreadsheet web jadi satu file Excel. Kolom password tidak ikut.</div>
+        <div class="acts" style="justify-content:flex-start"><button class="btn small" id="gBackup" type="button">⬇ Unduh cadangan (Excel)</button></div>
+      </div>
+    </div>
+
     <!-- Akun -->
     <div id="v-akun" class="view hidden">
       <form class="card pr-card" id="prNamaForm">
@@ -841,7 +923,12 @@ function num(n){ return (n === null || n === undefined || n === '') ? '-' : Numb
 function rp(n){ return (n === null || n === undefined || n === '') ? '-' : 'Rp' + Number(n).toLocaleString('id-ID'); }
 function areaColor(a){ var i = S.areas.indexOf(a); return AREA_COLORS[(i < 0 ? 0 : i) % AREA_COLORS.length]; }
 function initials(s){ var p = String(s).trim().split(/\s+/); return ((p[0]||'')[0] + ((p[1]||'')[0] || '')).toUpperCase() || '?'; }
-function roleLabel(u){ return u.role === 'AREA' ? 'Area ' + u.area : u.role === 'REGIONAL' ? 'Regional' : 'Viewer'; }
+function roleLabel(u){ return u.readonly ? 'Lihat sebagai ' + u.area : u.role === 'AREA' ? 'Area ' + u.area : u.role === 'AMA' ? 'AMA ' + u.area : u.role === 'GOD' ? 'GOD' : u.role === 'REGIONAL' ? 'Regional' : 'Viewer'; }
+function isAreaRole(u){ return !!u && (u.role === 'AREA' || u.role === 'AMA'); }
+function isRegRole(u){ return !!u && (u.role === 'REGIONAL' || u.role === 'GOD'); }
+function isGod(){ return !!S.user && S.user.role === 'GOD' && !S.user.readonly; }
+/* Budget WBS: hanya Regional, GOD, dan AMA (areanya sendiri). AMM/AMS hanya memilih WBS. */
+function canWbsRole(area){ if (!S.user || S.user.readonly) return false; if (isRegRole(S.user)) return true; return S.user.role === 'AMA' && (!area || area === S.user.area); }
 
 /* Status event (tanpa approval): Plan → Jalan → (Menunggu lapor sampai H+2) → Sudah lapor / Telat lapor */
 var STATES = [
@@ -1112,7 +1199,7 @@ function api(action, data, opts){
 var WIN_BACK = 200, WIN_FWD = 120, STALE_MS = 60 * 1000, CACHE_VER = 4;
 var bgN = 0;
 function bg(on){ bgN = Math.max(0, bgN + (on ? 1 : -1)); $('topbar').classList.toggle('on', bgN > 0); }
-function cacheKey(){ return 'r3cache_' + (S.user ? S.user.username : ''); }
+function cacheKey(){ return 'r3cache_' + (S.user ? S.user.username + (S.user.view_as ? '_as_' + S.user.view_as : '') : ''); }
 function saveCache(){
   try { localStorage.setItem(cacheKey(), JSON.stringify({ v: CACHE_VER, all: S.all, win: S.win, at: S.loadedAt, metrics: S.metrics, brands: S.brands, today: S.today })); }
   catch(e) { try { localStorage.removeItem(cacheKey()); } catch(x) {} }
@@ -1194,8 +1281,9 @@ $('loginForm').addEventListener('submit', function(e){
   $('lgErr').textContent = '';
   $('lgBtn').disabled = true; $('lgBtnTxt').textContent = 'Memeriksa…';
   S.token = null;
-  api('login', { username: u, password: p }, { retry: 2 }).then(function(res){
+  api('login', { username: u, password: p, device: deviceName() }, { retry: 2 }).then(function(res){
     S.token = res.token; store(TOKEN_KEY, res.token, false);
+    S.pengumuman = res.pengumuman || null; try { sessionStorage.removeItem('r3_ann_x'); sessionStorage.removeItem(GOD_TOK); } catch(e) {}
     rememberUsername($('lgRemember').checked ? u : '');
     $('lgPass').value = '';
     startApp(res.user, res.areas, res.metrics, res.brands, null, res.rayons);
@@ -1206,7 +1294,7 @@ $('loginForm').addEventListener('submit', function(e){
 
 function logout(silent){
   try { localStorage.removeItem(cacheKey()); sessionStorage.removeItem(BOOT_KEY); sessionStorage.removeItem(VIEW_KEY); } catch(e) {}
-  S.token = null; S.user = null; store(TOKEN_KEY, null);
+  S.token = null; S.user = null; store(TOKEN_KEY, null); try { sessionStorage.removeItem(GOD_TOK); } catch(e) {}
   S.all = []; S.win = null; S.loadedAt = 0; S.events = []; S.dEvents = []; S.actEvents = []; S.thumbCache = {};
   closeAllModals();
   closeSide(); closeUserMenu();
@@ -1261,7 +1349,7 @@ $('prPwForm').addEventListener('submit', function(e){
     .then(function(){ busy(false); $('prPwBtn').disabled = false; });
 });
 
-function canEditRole(){ return S.user && (S.user.role === 'REGIONAL' || S.user.role === 'AREA'); }
+function canEditRole(){ return !!S.user && !S.user.readonly && (isRegRole(S.user) || isAreaRole(S.user)); }
 /* Data sesi (di tab ini saja) supaya muat ulang langsung menampilkan web tanpa menunggu server. */
 function saveBoot(user, areas, metrics, brands, rayons){
   try { sessionStorage.setItem(BOOT_KEY, JSON.stringify({ user: user, areas: areas || [], metrics: metrics || [], brands: brands || [], rayons: rayons || [] })); } catch(e) {}
@@ -1273,6 +1361,8 @@ function startApp(user, areas, metrics, brands, view, rayons){
   $('navActual').classList.toggle('hidden', !canEditRole());
   $('navPlan').classList.toggle('hidden', !canEditRole());
   $('navKons').classList.toggle('hidden', !canEditRole());
+  Array.prototype.forEach.call(document.querySelectorAll('.god-only'), function(x){ x.classList.toggle('hidden', !isGod()); });
+  renderTopBars();
   S.wbs = null; S.wbsAt = 0; K.ev = null; K.rows = []; K.dirty = false;
   if (canEditRole()) setTimeout(function(){ loadWbs().catch(function(){}); }, 0);
   saveBoot(user, areas, metrics, brands, rayons);
@@ -1282,15 +1372,15 @@ function startApp(user, areas, metrics, brands, view, rayons){
   var af = $('areaFilter'); af.innerHTML = '';
   af.appendChild(el('option', {value: '', text: 'Semua area'}));
   S.areas.forEach(function(a){ af.appendChild(el('option', {value: a, text: a})); });
-  S.area = user.role === 'AREA' ? user.area : '';
+  S.area = isAreaRole(user) ? user.area : '';
   af.value = S.area;
 
   // Area di halaman actual
   var aa = $('actArea'); aa.innerHTML = '';
   aa.appendChild(el('option', {value: '', text: 'Semua area'}));
   S.areas.forEach(function(a){ aa.appendChild(el('option', {value: a, text: a})); });
-  aa.classList.toggle('hidden', user.role !== 'REGIONAL');   // akun Area: hanya pilihan rayon
-  S.actArea = user.role === 'AREA' ? user.area : '';
+  aa.classList.toggle('hidden', !isRegRole(user));   // akun Area: hanya pilihan rayon
+  S.actArea = isAreaRole(user) ? user.area : '';
   aa.value = S.actArea;
 
   // Area di dashboard
@@ -1301,14 +1391,14 @@ function startApp(user, areas, metrics, brands, view, rayons){
   var ta = $('tArea'); ta.innerHTML = '';
   ta.appendChild(el('option', {value: '', text: 'Semua area'}));
   S.areas.forEach(function(a){ ta.appendChild(el('option', {value: a, text: a})); });
-  S.tArea = user.role === 'AREA' ? user.area : ''; ta.value = S.tArea;
+  S.tArea = isAreaRole(user) ? user.area : ''; ta.value = S.tArea;
 
   // Area di form plan
   var pa = $('pArea'); pa.innerHTML = '';
   pa.appendChild(el('option', {value: '', text: 'Pilih area'}));
   S.areas.forEach(function(a){ pa.appendChild(el('option', {value: a, text: a})); });
-  pa.disabled = user.role === 'AREA';   // akun Area hanya input untuk areanya sendiri
-  if (user.role === 'AREA') pa.value = user.area;
+  pa.disabled = isAreaRole(user);   // akun Area hanya input untuk areanya sendiri
+  if (isAreaRole(user)) pa.value = user.area;
   S.fRayon = ''; S.actRayon = ''; S.dRayon = ''; S.tRayon = '';
   refillRayonFilters();
   itemRows().forEach(function(r){ var rs = r.querySelector('.i-rayon'); if (rs) fillRayonOptions(rs, pa.value, rs.value); });
@@ -1327,10 +1417,10 @@ function startApp(user, areas, metrics, brands, view, rayons){
   NAV.layers = []; NAV.on = true;
   go(validView(view) ? view : 'kalender', 'init');
 }
-function validView(v){ return !!(TITLES[v] && (v !== 'plan' || canEditRole()) && (v !== 'actual' || canEditRole()) && (v !== 'konsumen' || canEditRole())); }
+function validView(v){ return !!(TITLES[v] && (v !== 'plan' || canEditRole()) && (v !== 'actual' || canEditRole()) && (v !== 'konsumen' || canEditRole()) && (['loghist', 'akunreg', 'godset'].indexOf(v) < 0 || isGod())); }
 
 /* ================= NAVIGASI ================= */
-var TITLES = { kalender: 'Kalender Event', actual: 'Isi Actual', telat: 'Telat Report', plan: 'Input Plan', dash: 'Dashboard', akun: 'Profil', wbs: 'WBS', konsumen: 'Data Konsumen' };
+var TITLES = { kalender: 'Kalender Event', actual: 'Isi Actual', telat: 'Telat Report', plan: 'Input Plan', dash: 'Dashboard', akun: 'Profil', wbs: 'WBS', konsumen: 'Data Konsumen', loghist: 'Log in History', akunreg: 'Register Akun', godset: 'Kendali GOD' };
 Array.prototype.forEach.call(document.querySelectorAll('#nav .nv[data-v]'), function(b){
   b.addEventListener('click', function(){ go(b.getAttribute('data-v')); });
 });
@@ -1418,7 +1508,7 @@ function go(v, how){
     b.classList.toggle('on', b.getAttribute('data-v') === v);
   });
   $('topTitle').textContent = TITLES[v] || 'Regional 3 FM';
-  ['kalender','actual','telat','plan','dash','akun','wbs','konsumen'].forEach(function(x){ $('v-' + x).classList.toggle('hidden', x !== v); });
+  ['kalender','actual','telat','plan','dash','akun','wbs','konsumen','loghist','akunreg','godset'].forEach(function(x){ $('v-' + x).classList.toggle('hidden', x !== v); });
   closeUserMenu();
   window.scrollTo(0, 0);
   if (v === 'kalender') loadMonth();
@@ -1429,6 +1519,9 @@ function go(v, how){
   if (v === 'plan') refreshPlanWbs();
   if (v === 'wbs') loadWbsView();
   if (v === 'konsumen') openKonsView();
+  if (v === 'loghist') openLogHist();
+  if (v === 'akunreg') openAkunReg();
+  if (v === 'godset') openGodSet();
 }
 
 /* ================= KALENDER ================= */
@@ -2971,7 +3064,7 @@ function resetPlanForm(){
   $('pItems').innerHTML = '';
   fillGroupOptions($('pBrand'), '');
   setPics([]); setMats([]);
-  if (S.user && S.user.role === 'AREA') $('pArea').value = S.user.area;
+  if (isAreaRole(S.user)) $('pArea').value = S.user.area;
   setJenis('Event');
   addItem({});
   clearAuto();
@@ -3436,7 +3529,7 @@ function loadExcelJs(){
 }
 /* Isi Excel: akun Regional melihat performa regional + detail per area; akun Area hanya areanya sendiri. */
 function excelScope(){
-  if (S.user && S.user.role === 'AREA') return { area: S.user.area, perArea: false, label: 'Area ' + S.user.area };
+  if (isAreaRole(S.user)) return { area: S.user.area, perArea: false, label: 'Area ' + S.user.area };
   return { area: S.dArea || '', perArea: !S.dArea, label: S.dArea ? 'Area ' + S.dArea : 'Regional 3' };
 }
 function buildWorkbook(ExcelJS, info){
@@ -3605,7 +3698,7 @@ function downloadExcel(){
     return wb.xlsx.writeBuffer();
   }).then(function(buf){
     saveBlob(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), excelFileName(sc, r));
-    toast('Excel diunduh' + (sc.area && S.user.role === 'AREA' ? ' (khusus area ' + sc.area + ').' : '.'));
+    toast('Excel diunduh' + (sc.area && isAreaRole(S.user) ? ' (khusus area ' + sc.area + ').' : '.'));
   }).catch(function(err){ toast(err.message || 'Excel gagal dibuat.', true); })
     .then(function(){ busy(false); });
 }
@@ -3623,7 +3716,7 @@ function telatRange(){
 }
 function telatBadge(){
   var b = $('cTelat'); if (!b || !S.user) return;
-  var n = S.all.filter(function(ev){ return isLate(ev) && (S.user.role !== 'AREA' || ev.area === S.user.area); }).length;
+  var n = S.all.filter(function(ev){ return isLate(ev) && (!isAreaRole(S.user) || ev.area === S.user.area); }).length;
   b.textContent = n ? String(n) : ''; b.classList.toggle('hidden', !n);
 }
 $('tPreset').addEventListener('change', function(){ S.tPreset = this.value; if (S.tPreset !== 'custom') S.tRange = null; loadTelat(); });
@@ -3773,7 +3866,7 @@ function buildTelatWorkbook(ExcelJS, info){
   return wb;
 }
 function downloadTelatExcel(){
-  var area = S.user && S.user.role === 'AREA' ? S.user.area : S.tArea;
+  var area = isAreaRole(S.user) ? S.user.area : S.tArea;
   var label = area ? 'Area ' + area : 'Regional 3';
   var list = telatList(area || '');
   if (!list.length) { toast('Tidak ada yang telat lapor di periode dan filter ini.', true); return; }
@@ -3786,7 +3879,7 @@ function downloadTelatExcel(){
   }).then(function(buf){
     var name = ('Telat_Report_' + label + (S.tRayon ? '_' + rayonFilterLabel(S.tRayon) : '') + '_' + S.today + (S.tBrand ? '_' + filterLabel(S.tBrand) : '') + (S.tJenis ? '_' + S.tJenis : '')).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '.xlsx';
     saveBlob(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name);
-    toast('Excel Telat Report diunduh' + (S.user.role === 'AREA' ? ' (khusus area ' + area + ').' : '.'));
+    toast('Excel Telat Report diunduh' + (isAreaRole(S.user) ? ' (khusus area ' + area + ').' : '.'));
   }).catch(function(err){ toast(err.message || 'Excel gagal dibuat.', true); })
     .then(function(){ busy(false); });
 }
@@ -4590,7 +4683,7 @@ function fillWbsSelect(sel, note, area, grup, want, opts){
   if (!list.length) {
     sel.appendChild(el('option', {value: '', text: 'Belum ada WBS'}));
     note.className = 'wbs-note bad';
-    note.appendChild(el('span', {text: 'Belum ada budget WBS untuk ' + area + ' · ' + groupOf(grup) + '. Isi dulu budget WBS-nya. '}));
+    note.appendChild(el('span', {text: 'Belum ada budget WBS untuk ' + area + ' · ' + groupOf(grup) + '. ' + (canWbsRole(area) ? 'Isi dulu budget WBS-nya. ' : 'Minta AMA ' + area + ' atau Regional mengisi budget WBS-nya dulu. ')}));
     note.appendChild(el('button', {type: 'button', class: 'btn ghost small', text: 'Buka menu WBS', onclick: function(){ (opts.goWbs || goWbsMenu)(area, groupOf(grup)); }}));
     return;
   }
@@ -4616,15 +4709,15 @@ function loadWbsView(){
   var af = $('wArea'); af.innerHTML = '';
   af.appendChild(el('option', {value: '', text: 'Semua area'}));
   S.areas.forEach(function(a){ af.appendChild(el('option', {value: a, text: a})); });
-  if (S.wArea === undefined || S.wAreaInit !== S.user.username) { S.wArea = S.user.role === 'AREA' ? S.user.area : ''; S.wAreaInit = S.user.username; }
+  if (S.wArea === undefined || S.wAreaInit !== S.user.username) { S.wArea = isAreaRole(S.user) ? S.user.area : ''; S.wAreaInit = S.user.username; }
   var pre = S.wPrefill; S.wPrefill = null;
   if (pre) { S.wArea = pre.area; S.wBrand = pre.grup; S.wNo = ''; }
   af.value = S.wArea;
-  $('wAdd').classList.toggle('hidden', !canEditRole());
+  $('wAdd').classList.toggle('hidden', !canWbsRole());
   if (S.wbs) renderWbs(); else { $('wTable').innerHTML = ''; $('wCards').innerHTML = skeletonRows(1); }
   loadWbs(true).then(function(){
     renderWbs();
-    if (pre && canEditRole() && !wbsList(pre.area, pre.grup).length && (S.user.role === 'REGIONAL' || S.user.area === pre.area)) openWbsForm(null, pre);
+    if (pre && canWbsRole(pre.area) && !wbsList(pre.area, pre.grup).length) openWbsForm(null, pre);
   }).catch(function(err){ if (err.code !== 'AUTH') toast(err.message, true); });
 }
 function renderWbs(){
@@ -4651,7 +4744,7 @@ function renderWbs(){
   box('Realisasi budget', rp(R), N + ' event dan blitz' + (p !== null ? ' · ' + p + '% terpakai' : ''));
   box('Sisa budget', rp(T - R), T - R < 0 ? 'Lewat budget' : '', T - R < 0 ? 'bad' : '');
   var t = $('wTable'); t.innerHTML = '';
-  var ed = canEditRole();
+  var ed = canWbsRole();
   t.appendChild(el('thead', null, [el('tr', null, ['Brand', 'No WBS', 'Total budget', 'Realisasi budget', 'Sisa budget'].concat(ed ? [''] : []).map(function(h){ return el('th', {text: h}); }))]));
   var tb = el('tbody');
   list.forEach(function(w){
@@ -4690,8 +4783,8 @@ function openWbsForm(w, pre){
   var fa = el('select', {'aria-label': 'Area'});
   fa.appendChild(el('option', {value: '', text: 'Pilih area'}));
   S.areas.forEach(function(a){ fa.appendChild(el('option', {value: a, text: a})); });
-  fa.value = w ? w.area : (pre.area || (S.user.role === 'AREA' ? S.user.area : S.wArea || ''));
-  if (S.user.role === 'AREA') { fa.value = S.user.area; fa.disabled = true; }
+  fa.value = w ? w.area : (pre.area || (isAreaRole(S.user) ? S.user.area : S.wArea || ''));
+  if (isAreaRole(S.user)) { fa.value = S.user.area; fa.disabled = true; }
   var fb = el('select', {'aria-label': 'Grup brand'}); fillGroupOptions(fb, w ? w.grup : (pre.grup || S.wBrand || ''));
   var fn = el('input', {type: 'text', maxlength: '60', value: w ? w.no_wbs : '', placeholder: 'cth. WBS-2026-001'});
   var ft = el('input', {type: 'text', inputmode: 'numeric', value: w ? Number(w.total).toLocaleString('id-ID') : '', placeholder: 'cth. 50.000.000'});
@@ -5780,7 +5873,297 @@ function goKonsumen(id){ S.kWant = id; if (K.ev && K.ev.event_id !== id && !K.di
 window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, openActualForm: openActualForm, closeModal: closeModal, logout: logout, buildEventPdf: buildEventPdf, rankData: rankData,
   buildWaReport: buildWaReport, buildWorkbook: buildWorkbook, buildTelatWorkbook: buildTelatWorkbook, telatList: telatList, daysLate: daysLate, brandData: brandData, dashData: dashData, dashList: dashList, excelScope: excelScope, periodRange: periodRange,
   guessRayon: guessRayon, normUsia: normUsia, normGender: normGender, normKerja: normKerja, normYa: normYa, normInfo: normInfo, normKualitas: normKualitas,
-  merekCanon: merekCanon, konsPaste: konsPaste, K: K, loadWbs: loadWbs, scanPage: scanPage, guessQuad: guessQuad, pagesToPdfB64: pagesToPdfB64, konsQuestions: konsQuestions };
+  merekCanon: merekCanon, konsPaste: konsPaste, K: K, G: G, deviceName: deviceName, isGod: isGod, canWbsRole: canWbsRole, loadWbs: loadWbs, scanPage: scanPage, guessQuad: guessQuad, pagesToPdfB64: pagesToPdfB64, konsQuestions: konsQuestions };
+
+/* ================= ROLE GOD (khusus AMM.Jogja) =================
+   Log in History, Register Akun, Kendali GOD (pengumuman, lihat sebagai area, event batal, data master, cadangan).
+   Server tetap memeriksa role di setiap permintaan; menu ini hanya tampil untuk login GOD. */
+var GOD_TOK = 'r3_god_token';
+var G = { akun: null, master: 'Brand', mrows: [] };
+function deviceName(){
+  var ua = navigator.userAgent || '', os = '', model = '', br = '';
+  var m;
+  if ((m = ua.match(/Android\s([\d.]+)/))) { os = 'Android ' + m[1].split('.')[0]; var mm = ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\sBuild|\))/); if (mm && !/^(K|wv|Linux|U)$/.test(mm[1].trim())) model = mm[1].trim(); }
+  else if ((m = ua.match(/iPhone OS (\d+)/))) { os = 'iOS ' + m[1]; model = 'iPhone'; }
+  else if ((m = ua.match(/iPad.*OS (\d+)/))) { os = 'iPadOS ' + m[1]; model = 'iPad'; }
+  else if (/Windows NT/.test(ua)) os = 'Windows';
+  else if (/Mac OS X/.test(ua)) os = navigator.maxTouchPoints > 1 ? 'iPadOS' : 'Mac';
+  else if (/Linux/.test(ua)) os = 'Linux';
+  if (/Edg\//.test(ua)) br = 'Edge'; else if (/SamsungBrowser/.test(ua)) br = 'Samsung Internet'; else if (/OPR\//.test(ua)) br = 'Opera';
+  else if (/Firefox\//.test(ua)) br = 'Firefox'; else if (/Chrome\//.test(ua)) br = 'Chrome'; else if (/Safari\//.test(ua)) br = 'Safari';
+  var w = Math.round(Math.min(screen.width || 0, screen.height || 0)) < 700 ? 'HP' : '';
+  return [os, model, br].filter(Boolean).join(' · ') + (w && !model ? ' · ' + w : '') || 'Perangkat tidak dikenal';
+}
+function renderTopBars(){
+  var u = S.user;
+  $('viewAsBar').classList.toggle('hidden', !(u && u.readonly));
+  if (u && u.readonly) $('viewAsTxt').textContent = '👁 Kamu melihat web sebagai area ' + u.area + ' (hanya melihat, tidak bisa menyimpan).';
+  var p = S.pengumuman, x = ''; try { x = sessionStorage.getItem('r3_ann_x') || ''; } catch(e) {}
+  var show = !!(u && p && p.text && x !== p.id);
+  $('annBar').classList.toggle('hidden', !show);
+  if (show) $('annTxt').textContent = p.text + (p.oleh ? '\n— ' + p.oleh : '');
+}
+$('annX').addEventListener('click', function(){ try { if (S.pengumuman) sessionStorage.setItem('r3_ann_x', S.pengumuman.id); } catch(e) {} renderTopBars(); });
+/* Tanda online: setiap 2 menit selama web terbuka di layar. */
+setInterval(function(){ if (S.token && S.user && document.visibilityState === 'visible') api('hb', {}).then(function(r){ if (r && r.pengumuman !== undefined) { var old = JSON.stringify(S.pengumuman || null); S.pengumuman = r.pengumuman; if (old !== JSON.stringify(r.pengumuman || null)) renderTopBars(); } }).catch(function(){}); }, 120000);
+function resetData(){ try { sessionStorage.removeItem(BOOT_KEY); } catch(e) {} S.all = []; S.win = null; S.loadedAt = 0; S.events = []; S.dEvents = []; S.actEvents = []; S.thumbCache = {}; closeAllModals(); }
+function godTd(text, sub, cls){ return el('td', cls ? {class: cls} : null, [text, sub ? el('span', {class: 'sub', text: sub}) : null]); }
+function godHead(t, cols){ t.innerHTML = ''; t.appendChild(el('thead', null, [el('tr', null, cols.map(function(c){ return el('th', {text: c}); }))])); var b = el('tbody'); t.appendChild(b); return b; }
+function godAkunList(force){
+  if (G.akun && !force) return Promise.resolve(G.akun);
+  return api('godAkun', {}).then(function(r){ G.akun = r.akun || []; return G.akun; });
+}
+
+/* ---------- Log in History ---------- */
+function openLogHist(){
+  if (!$('lhFrom').value && !$('lhTo').value && !S.lhInit) { $('lhFrom').value = addDays(isoToday(), -30); $('lhTo').value = isoToday(); S.lhInit = true; }
+  godAkunList().then(function(list){
+    var sel = $('lhUser'), cur = sel.value; sel.innerHTML = '';
+    sel.appendChild(el('option', {value: '', text: 'Semua akun'}));
+    list.forEach(function(a){ sel.appendChild(el('option', {value: a.username, text: a.username + (a.nama && a.nama.toLowerCase() !== a.username ? ' · ' + a.nama : '')})); });
+    sel.value = cur;
+  }).catch(function(){});
+  loadLogHist();
+}
+function loadLogHist(){
+  var b = godHead($('lhTable'), ['Waktu', 'Akun', 'Kegiatan', 'Detail']);
+  $('lhInfo').textContent = 'Memuat…';
+  api('godLog', { username: $('lhUser').value, from: $('lhFrom').value, to: $('lhTo').value, q: $('lhQ').value.trim() }).then(function(r){
+    var rows = r.rows || [];
+    $('lhInfo').textContent = r.total ? r.total + ' catatan' + (r.total > rows.length ? ', tampil ' + rows.length + ' terbaru' : '') + '.' : 'Belum ada catatan untuk filter ini.';
+    rows.forEach(function(x){
+      var w = String(x.waktu || '');
+      b.appendChild(el('tr', null, [godTd(w.slice(11, 16), w ? fmtDate(w.slice(0, 10)) : ''), el('td', {text: x.username}),
+        el('td', {text: x.aksi, style: /gagal/.test(x.aksi) ? 'color:#c0392b;font-weight:700' : /^login$/.test(x.aksi) ? 'color:#15803d;font-weight:700' : ''}), el('td', {text: x.detail, style: 'text-align:left;overflow-wrap:anywhere'})]));
+    });
+  }).catch(function(e){ $('lhInfo').textContent = e.message; });
+}
+$('lhGo').addEventListener('click', loadLogHist);
+$('lhUser').addEventListener('change', loadLogHist);
+$('lhQ').addEventListener('keydown', function(e){ if (e.key === 'Enter') loadLogHist(); });
+
+/* ---------- Register Akun ---------- */
+function openAkunReg(){ renderAkunReg(true); }
+function roleText(a){ return a.role === 'GOD' ? 'GOD' : a.role === 'AMA' ? 'AMA ' + a.area : a.role === 'AREA' ? 'Area ' + a.area : a.role === 'REGIONAL' ? 'Regional' : a.role === 'VIEWER' ? 'Viewer' : a.role || '-'; }
+function fmtWaktu(w){ w = String(w || ''); return w ? fmtDate(w.slice(0, 10)) + ' ' + w.slice(11, 16) : '-'; }
+function renderAkunReg(force){
+  var b = godHead($('arTable'), ['Akun', 'Peran', 'Perangkat', 'Login terakhir', 'Aksi']);
+  $('arCards').innerHTML = '';
+  godAkunList(force).then(function(list){
+    var on = list.filter(function(a){ return a.online; }).length, act = list.filter(function(a){ return a.aktif; }).length;
+    [['Online sekarang', on], ['Akun aktif', act], ['Semua akun', list.length]].forEach(function(c){
+      $('arCards').appendChild(el('div', {class: 'kbox'}, [el('div', {class: 'kl', text: c[0]}), el('div', {class: 'kr'}, [el('div', {class: 'kn', text: String(c[1])})])]));
+    });
+    list.slice().sort(function(a, b){ return (b.online - a.online) || (a.aktif === b.aktif ? 0 : a.aktif ? -1 : 1) || (a.username < b.username ? -1 : 1); }).forEach(function(a){
+      var nm = el('td', null, [el('span', {class: 'dot' + (a.online ? ' on' : ''), title: a.online ? 'Online' : 'Offline'}), el('b', {text: a.username}),
+        el('span', {class: 'sub', text: (a.nama && a.nama.toLowerCase() !== a.username ? a.nama + ' · ' : '') + (a.online ? 'Online' : a.terakhir_aktif ? 'Aktif terakhir ' + fmtWaktu(a.terakhir_aktif) : 'Offline') + (a.aktif ? '' : ' · NONAKTIF')})]);
+      if (!a.aktif) nm.style.opacity = '.6';
+      b.appendChild(el('tr', null, [nm, el('td', {text: roleText(a)}), el('td', {text: a.perangkat || '-', style: 'overflow-wrap:anywhere'}), el('td', {text: fmtWaktu(a.login_terakhir)}),
+        el('td', {class: 'ac'}, [el('button', {class: 'btn ghost small', type: 'button', text: 'Ganti password', onclick: function(){ godResetPw(a); }}),
+          el('button', {class: 'btn ghost small', type: 'button', text: 'Ubah', onclick: function(){ godAkunForm(a); }})])]));
+    });
+  }).catch(function(e){ if (e.code !== 'AUTH') toast(e.message, true); });
+}
+$('arReload').addEventListener('click', function(){ renderAkunReg(true); });
+$('arAdd').addEventListener('click', function(){ godAkunForm(null); });
+function showOncePassword(username, pw, title){
+  var box = el('div', {class: 'pwshow', text: pw});
+  var copy = el('button', {class: 'btn', type: 'button', text: 'Salin password', onclick: function(){
+    (navigator.clipboard ? navigator.clipboard.writeText(pw) : Promise.reject()).then(function(){ copy.textContent = 'Tersalin'; }).catch(function(){ toast('Salin manual: tekan lama tulisan password.', true); }); }});
+  var body = el('div', null, [el('p', {text: 'Password baru untuk ' + username + ':'}), box,
+    el('p', {class: 'hint', text: 'Berikan ke pemilik akun. Password ini hanya tampil sekarang dan tidak bisa dilihat lagi setelah jendela ini ditutup. Pemilik akun bisa menggantinya sendiri di Profil.'}),
+    el('div', {class: 'acts'}, [copy, el('button', {class: 'btn ghost', type: 'button', text: 'Tutup', onclick: function(){ closeModal(true); }})])]);
+  showModal(title, body, null, { key: 'pwonce' });
+}
+function godResetPw(a){
+  askYesNo({ title: 'Ganti password ' + a.username + '?', text: 'Password lama langsung tidak berlaku dan akun ini keluar dari semua perangkat. Password baru tampil sekali.', yes: 'Ya, buat password baru', no: 'Tidak' }).then(function(ok){
+    if (!ok) return;
+    busy(true, 'Membuat password baru…');
+    api('godReset', { username: a.username }).then(function(r){
+      if (r.self && r.token) { S.token = r.token; store(TOKEN_KEY, r.token, false); }
+      showOncePassword(r.username, r.password, 'Password baru');
+      G.akun = null; renderAkunReg(true);
+    }).catch(function(e){ if (e.code !== 'AUTH') toast(e.message, true); }).then(function(){ busy(false); });
+  });
+}
+function godAkunForm(a){
+  var body = el('div'), self = a && a.username === S.user.username;
+  var fu = el('input', {type: 'text', maxlength: '40', value: a ? a.username : '', placeholder: 'cth. AMS.Pati', autocapitalize: 'off', autocomplete: 'off'});
+  if (a) fu.disabled = true;
+  var fn = el('input', {type: 'text', maxlength: '80', value: a ? a.nama : ''});
+  var fr = el('select', {'aria-label': 'Peran'});
+  [['AREA', 'Area (AMM/AMS: input plan dan actual)'], ['AMA', 'AMA (seperti Area + isi/ubah budget WBS)'], ['REGIONAL', 'Regional'], ['VIEWER', 'Viewer (hanya melihat)']].concat(self ? [['GOD', 'GOD']] : []).forEach(function(o){ fr.appendChild(el('option', {value: o[0], text: o[1]})); });
+  fr.value = a ? a.role : 'AREA';
+  if (self) fr.disabled = true;
+  var fa = el('select', {'aria-label': 'Area'}); fa.appendChild(el('option', {value: '', text: 'Pilih area'}));
+  S.areas.forEach(function(x){ fa.appendChild(el('option', {value: x, text: x})); }); fa.value = a ? a.area : '';
+  var fk = el('select', {'aria-label': 'Status'}, [el('option', {value: 'YA', text: 'Aktif (bisa login)'}), el('option', {value: 'TIDAK', text: 'Nonaktif (tidak bisa login)'})]);
+  fk.value = a && !a.aktif ? 'TIDAK' : 'YA'; if (self) fk.disabled = true;
+  var fc = el('input', {type: 'text', maxlength: '200', value: a ? a.catatan || '' : ''});
+  var areaWrap = el('label', {class: 'f'}, [el('span', {text: 'Area'}), fa]);
+  function updArea(){ areaWrap.style.display = /^(AREA|AMA|GOD)$/.test(fr.value) ? '' : 'none'; }
+  fr.addEventListener('change', updArea); updArea();
+  body.appendChild(el('div', {class: 'row2'}, [el('label', {class: 'f'}, [el('span', {text: 'Username'}), fu]), el('label', {class: 'f'}, [el('span', {text: 'Nama'}), fn])]));
+  body.appendChild(el('div', {class: 'row2'}, [el('label', {class: 'f'}, [el('span', {text: 'Peran'}), fr]), areaWrap]));
+  body.appendChild(el('div', {class: 'row2'}, [el('label', {class: 'f'}, [el('span', {text: 'Status'}), fk]), el('label', {class: 'f'}, [el('span', null, ['Catatan ', el('i', {text: '(opsional)'})]), fc])]));
+  if (!a) body.appendChild(el('p', {class: 'hint', text: 'Password dibuat otomatis dan tampil sekali setelah disimpan.'}));
+  if (self) body.appendChild(el('p', {class: 'hint', text: 'Ini akunmu sendiri: peran GOD dan status aktif tidak bisa diubah dari sini.'}));
+  var err = el('div', {class: 'err'});
+  var save = el('button', {class: 'btn', type: 'button', text: a ? 'Simpan perubahan' : 'Buat akun'});
+  var acts = el('div', {class: 'acts'}, [save]);
+  if (a && !self) acts.insertBefore(el('button', {class: 'btn red', type: 'button', text: 'Hapus akun', onclick: function(){
+    askYesNo({ title: 'Hapus akun ' + a.username + '?', text: 'Baris akun ini dihapus dari tab Akun dan tidak bisa dikembalikan dari web. Data event yang pernah dibuatnya tetap ada. Kalau hanya ingin menutup akses, pilih Nonaktif.', yes: 'Ya, hapus permanen', no: 'Tidak', danger: true }).then(function(ok){
+      if (!ok) return;
+      busy(true, 'Menghapus akun…');
+      api('godAkunDelete', { username: a.username }).then(function(){ closeModal(true); toast('Akun ' + a.username + ' dihapus.'); G.akun = null; renderAkunReg(true); })
+        .catch(function(e){ if (e.code !== 'AUTH') err.textContent = e.message; }).then(function(){ busy(false); });
+    }); }}), save);
+  body.appendChild(err); body.appendChild(acts);
+  save.addEventListener('click', function(){
+    err.textContent = '';
+    var v = { username: fu.value.trim(), nama: fn.value.trim(), role: fr.value, area: /^(AREA|AMA|GOD)$/.test(fr.value) ? fa.value : '', aktif: fk.value === 'YA', catatan: fc.value.trim() };
+    if (!a && !v.username) { err.textContent = 'Username belum diisi.'; return; }
+    if (/^(AREA|AMA)$/.test(v.role) && !v.area) { err.textContent = 'Pilih area.'; return; }
+    save.disabled = true; busy(true, 'Menyimpan akun…');
+    api('godAkunSave', { orig: a ? a.username : '', akun: v }).then(function(r){
+      closeModal(true); G.akun = null; renderAkunReg(true);
+      if (r.password) showOncePassword(r.username, r.password, 'Akun baru dibuat'); else toast('Akun diperbarui.');
+    }).catch(function(e){ if (e.code !== 'AUTH') err.textContent = e.message; }).then(function(){ busy(false); save.disabled = false; });
+  });
+  var snap0 = formSnap(body);
+  showModal(a ? 'Ubah akun ' + a.username : 'Tambah akun', body, null, { key: 'akunform', guard: function(){ return formSnap(body) !== snap0; } });
+}
+
+/* ---------- Kendali GOD ---------- */
+function openGodSet(){
+  var p = S.pengumuman;
+  if (!S.gAnnTouched) $('gAnn').value = p && p.text ? p.text : '';
+  $('gAnnInfo').textContent = p && p.text ? 'Sedang tampil sejak ' + fmtWaktu(p.pada) + '.' : 'Belum ada pengumuman.';
+  var va = $('gViewArea'), cur = va.value; va.innerHTML = '';
+  S.areas.forEach(function(x){ va.appendChild(el('option', {value: x, text: x})); }); if (cur) va.value = cur;
+  loadGodBatal(); loadGodMaster();
+}
+$('gAnn').addEventListener('input', function(){ S.gAnnTouched = true; });
+function saveAnn(text){
+  busy(true, text ? 'Menampilkan pengumuman…' : 'Menghapus pengumuman…');
+  api('godAnnounce', { text: text }).then(function(r){
+    S.pengumuman = r.pengumuman || null; S.gAnnTouched = false; try { sessionStorage.removeItem('r3_ann_x'); } catch(e) {}
+    renderTopBars(); openGodSet(); toast(text ? 'Pengumuman tampil untuk semua akun.' : 'Pengumuman dihapus.');
+  }).catch(function(e){ if (e.code !== 'AUTH') toast(e.message, true); }).then(function(){ busy(false); });
+}
+$('gAnnSave').addEventListener('click', function(){ var t = $('gAnn').value.trim(); if (!t) { toast('Tulis pengumumannya dulu.', true); return; } saveAnn(t); });
+$('gAnnClear').addEventListener('click', function(){ $('gAnn').value = ''; saveAnn(''); });
+$('gGoWbs').addEventListener('click', function(e){ e.preventDefault(); go('wbs'); });
+function loadGodBatal(){
+  var box = $('gBatal'); box.textContent = 'Memuat…';
+  api('godBatal', {}).then(function(r){
+    box.innerHTML = '';
+    if (!r.rows.length) { box.appendChild(el('p', {class: 'hint', text: 'Tidak ada event batal.'})); return; }
+    var t = el('table', {class: 'dtable godtable'}), b = godHead(t, ['Event', 'Area', 'Tanggal', 'Dibatalkan', '']);
+    r.rows.forEach(function(x){
+      b.appendChild(el('tr', null, [godTd(x.nama_event, x.jenis), el('td', {text: x.area}), el('td', {text: fmtRange(x.tgl_mulai, x.tgl_selesai)}), godTd(x.dibatalkan_oleh || '-', x.pada ? fmtWaktu(x.pada) : ''),
+        el('td', {class: 'ac'}, [el('button', {class: 'btn small', type: 'button', text: 'Hidupkan lagi', onclick: function(){
+          askYesNo({ title: 'Hidupkan lagi event ini?', text: x.nama_event + ' · ' + x.area + ' · ' + fmtRange(x.tgl_mulai, x.tgl_selesai) + '. Event kembali ke kalender dengan status Rencana.', yes: 'Ya, hidupkan', no: 'Tidak' }).then(function(ok){
+            if (!ok) return;
+            busy(true, 'Menghidupkan event…');
+            api('godRestore', { event_id: x.event_id }).then(function(){ toast('Event aktif lagi: ' + x.nama_event); S.loadedAt = 0; try { localStorage.removeItem(cacheKey()); } catch(e) {} loadGodBatal(); var w = S.win; if (w) fetchWindow(w.from, w.to).catch(function(){}); })
+              .catch(function(e){ if (e.code !== 'AUTH') toast(e.message, true); }).then(function(){ busy(false); });
+          }); }})])]));
+    });
+    box.appendChild(el('div', {class: 'tblwrap'}, [t]));
+  }).catch(function(e){ box.textContent = e.message; });
+}
+var MASTER_LBL = { kode: 'Kode SKU', grup: 'Grup brand', aktif: 'Aktif', urutan: 'Urutan', catatan: 'Catatan', area: 'Area', rayon: 'Rayon' };
+function loadGodMaster(){
+  var tab = G.master, t = $('gMasterTable');
+  Array.prototype.forEach.call($('gMasterTab').querySelectorAll('button'), function(x){ x.classList.toggle('on', x.dataset.t === tab); });
+  t.innerHTML = '';
+  api('godMaster', { tab: tab }).then(function(r){
+    G.mrows = r.rows; G.mcols = r.cols;
+    var b = godHead(t, r.cols.map(function(c){ return MASTER_LBL[c] || c; }).concat(['']));
+    r.rows.forEach(function(x){
+      var tr = el('tr', null, r.cols.map(function(c){ return el('td', {text: x[c], style: c === 'catatan' ? 'text-align:left' : ''}); }).concat([el('td', {class: 'ac'}, [el('button', {class: 'btn ghost small', type: 'button', text: 'Ubah', onclick: function(){ godMasterForm(x); }})])]));
+      if (/^tidak$/i.test(x.aktif)) tr.style.opacity = '.55';
+      b.appendChild(tr);
+    });
+  }).catch(function(e){ if (e.code !== 'AUTH') toast(e.message, true); });
+}
+Array.prototype.forEach.call($('gMasterTab').querySelectorAll('button'), function(x){ x.addEventListener('click', function(){ G.master = x.dataset.t; loadGodMaster(); }); });
+$('gMasterAdd').addEventListener('click', function(){ godMasterForm(null); });
+function godMasterForm(row){
+  var tab = G.master, cols = G.mcols || (tab === 'Brand' ? ['kode', 'grup', 'aktif', 'urutan', 'catatan'] : ['area', 'rayon', 'aktif', 'urutan', 'catatan']);
+  var body = el('div'), inp = {};
+  var groups = []; (G.mrows || []).forEach(function(x){ if (x.grup && groups.indexOf(x.grup) < 0) groups.push(x.grup); });
+  cols.forEach(function(c){
+    var f;
+    if (c === 'aktif') { f = el('select', null, [el('option', {value: 'YA', text: 'YA (dipakai)'}), el('option', {value: 'TIDAK', text: 'TIDAK (disembunyikan)'})]); f.value = row && /^tidak$/i.test(row.aktif) ? 'TIDAK' : 'YA'; }
+    else if (c === 'area') { f = el('select'); f.appendChild(el('option', {value: '', text: 'Pilih area'})); S.areas.forEach(function(a){ f.appendChild(el('option', {value: a, text: a})); }); f.value = row ? row.area : ''; }
+    else { f = el('input', {type: c === 'urutan' ? 'number' : 'text', value: row ? row[c] : '', maxlength: c === 'catatan' ? '300' : '80'});
+      if (c === 'grup') { var dl = el('datalist', {id: 'gGrupList'}, groups.map(function(g){ return el('option', {value: g}); })); body.appendChild(dl); f.setAttribute('list', 'gGrupList'); } }
+    inp[c] = f;
+    body.appendChild(el('label', {class: 'f'}, [el('span', {text: MASTER_LBL[c] || c}), f]));
+  });
+  if (row && tab === 'Brand') body.appendChild(el('p', {class: 'hint', text: 'Mengganti kode SKU yang sudah dipakai event lama membuat event itu tidak cocok lagi dengan SKU baru. Lebih aman tambah SKU baru dan nonaktifkan yang lama.'}));
+  var err = el('div', {class: 'err'}), save = el('button', {class: 'btn', type: 'button', text: row ? 'Simpan perubahan' : 'Tambah'});
+  body.appendChild(err); body.appendChild(el('div', {class: 'acts'}, [save]));
+  save.addEventListener('click', function(){
+    var vals = {}; cols.forEach(function(c){ vals[c] = inp[c].value; });
+    var key = row ? (tab === 'Brand' ? String(row.kode).trim().toUpperCase() : row.area + '|' + String(row.rayon).trim().toLowerCase()) : '';
+    save.disabled = true; busy(true, 'Menyimpan…'); err.textContent = '';
+    api('godMasterSave', { tab: tab, _row: row ? row._row : '', key: key, vals: vals }).then(function(r){
+      if (r.brands) { S.brands = r.brands; } if (r.rayons) { S.rayons = r.rayons; refillRayonFilters(); }
+      saveBoot(S.user, S.areas, S.metrics, S.brands, S.rayons);
+      closeModal(true); toast(tab + ' tersimpan.'); loadGodMaster();
+    }).catch(function(e){ if (e.code !== 'AUTH') err.textContent = e.message; }).then(function(){ busy(false); save.disabled = false; });
+  });
+  var snap0 = formSnap(body);
+  showModal((row ? 'Ubah ' : 'Tambah ') + (tab === 'Brand' ? 'brand' : 'rayon'), body, null, { key: 'masterform', guard: function(){ return formSnap(body) !== snap0; } });
+}
+/* Lihat sebagai area: token GOD disimpan di tab ini, lalu web dibuka dengan token hanya-lihat. */
+$('gViewGo').addEventListener('click', function(){
+  var area = $('gViewArea').value; if (!area) return;
+  busy(true, 'Membuka sebagai ' + area + '…');
+  api('godViewAs', { area: area }).then(function(r){
+    try { sessionStorage.setItem(GOD_TOK, S.token); } catch(e) {}
+    resetData(); S.token = r.token; store(TOKEN_KEY, r.token, false);
+    startApp(r.user, r.areas, r.metrics, r.brands, 'kalender', r.rayons);
+    toast('Sekarang melihat sebagai area ' + area + '.');
+  }).catch(function(e){ if (e.code !== 'AUTH') toast(e.message, true); }).then(function(){ busy(false); });
+});
+$('viewAsBack').addEventListener('click', function(){
+  var t = null; try { t = sessionStorage.getItem(GOD_TOK); } catch(e) {}
+  if (!t) { logout(); return; }
+  try { localStorage.removeItem(cacheKey()); } catch(e) {}
+  resetData(); S.token = t; store(TOKEN_KEY, t, false); try { sessionStorage.removeItem(GOD_TOK); } catch(e) {}
+  busy(true, 'Kembali ke GOD…');
+  api('me', {}, { retry: 2 }).then(function(res){ S.pengumuman = res.pengumuman || null; startApp(res.user, res.areas, res.metrics, res.brands, 'godset', res.rayons); })
+    .catch(function(e){ if (e.code !== 'AUTH') toast(e.message, true); }).then(function(){ busy(false); });
+});
+/* Cadangan: semua tab jadi satu Excel (tanpa kolom password). */
+$('gBackup').addEventListener('click', function(){
+  busy(true, 'Mengambil semua data…');
+  var stamp = '';
+  api('godBackup', {}).then(function(r){
+    stamp = String(r.dibuat || '').slice(0, 16).replace(/[^\d]+/g, '');
+    busyMsg('Membuat Excel…');
+    return loadExcelJs().then(function(ExcelJS){
+      var wb = new ExcelJS.Workbook(); wb.creator = 'Regional 3 FM'; wb.created = new Date();
+      var used = {};
+      r.tabs.forEach(function(tb){
+        var nm = String(tb.name).replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31) || 'Tab'; while (used[nm]) nm = nm.slice(0, 28) + '_' + Object.keys(used).length; used[nm] = 1;
+        var ws = wb.addWorksheet(nm);
+        tb.rows.forEach(function(row){ ws.addRow(row); });
+        if (tb.rows.length) { ws.getRow(1).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }]; }
+        ws.columns.forEach(function(c){ c.width = 16; });
+      });
+      return wb.xlsx.writeBuffer();
+    });
+  }).then(function(buf){
+    var name = 'Cadangan_Regional3FM_' + (stamp || isoToday().replace(/-/g, '')) + '.xlsx';
+    saveBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
+    toast('Cadangan diunduh: ' + name);
+  }).catch(function(e){ if (e.code !== 'AUTH') toast(e.message, true); }).then(function(){ busy(false); });
+});
 
 /* ================= START ================= */
 (function boot(){
@@ -5799,6 +6182,7 @@ window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, openActualForm
     bg(true);
     api('me', {}, { retry: 2 }).then(function(res){
       saveBoot(res.user, res.areas, res.metrics, res.brands, res.rayons);
+      S.pengumuman = res.pengumuman || null; renderTopBars();
       if (res.brands) S.brands = res.brands; if (res.metrics) S.metrics = res.metrics;
       if (res.user && (res.user.role !== S.user.role || res.user.area !== S.user.area)) startApp(res.user, res.areas, res.metrics, res.brands, S.view, res.rayons);
       else if (res.rayons && JSON.stringify(res.rayons) !== JSON.stringify(S.rayons)) { S.rayons = res.rayons; refillRayonFilters(); renderView(); }
@@ -5806,7 +6190,7 @@ window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, openActualForm
     return;
   }
   busy(true, 'Memuat…');
-  api('me', {}, { retry: 2 }).then(function(res){ startApp(res.user, res.areas, res.metrics, res.brands, view, res.rayons); })
+  api('me', {}, { retry: 2 }).then(function(res){ S.pengumuman = res.pengumuman || null; startApp(res.user, res.areas, res.metrics, res.brands, view, res.rayons); })
     .catch(function(err){ if (err.code !== 'AUTH') { $('lgErr').textContent = err.message; } })
     .then(function(){ busy(false); });
 })();
