@@ -927,8 +927,8 @@ function roleLabel(u){ return u.readonly ? 'Lihat sebagai ' + u.area : u.role ==
 function isAreaRole(u){ return !!u && (u.role === 'AREA' || u.role === 'AMA'); }
 function isRegRole(u){ return !!u && (u.role === 'REGIONAL' || u.role === 'GOD'); }
 function isGod(){ return !!S.user && S.user.role === 'GOD' && !S.user.readonly; }
-/* Budget WBS: hanya Regional, GOD, dan AMA (areanya sendiri). AMM/AMS hanya memilih WBS. */
-function canWbsRole(area){ if (!S.user || S.user.readonly) return false; if (isRegRole(S.user)) return true; return S.user.role === 'AMA' && (!area || area === S.user.area); }
+/* Budget WBS: hanya GOD dan AMA (areanya sendiri). Regional, AMM, AMS hanya melihat dan memilih WBS. */
+function canWbsRole(area){ if (!S.user || S.user.readonly) return false; if (S.user.role === 'GOD') return true; return S.user.role === 'AMA' && (!area || area === S.user.area); }
 
 /* Status event (tanpa approval): Plan → Jalan → (Menunggu lapor sampai H+2) → Sudah lapor / Telat lapor */
 var STATES = [
@@ -4683,7 +4683,7 @@ function fillWbsSelect(sel, note, area, grup, want, opts){
   if (!list.length) {
     sel.appendChild(el('option', {value: '', text: 'Belum ada WBS'}));
     note.className = 'wbs-note bad';
-    note.appendChild(el('span', {text: 'Belum ada budget WBS untuk ' + area + ' · ' + groupOf(grup) + '. ' + (canWbsRole(area) ? 'Isi dulu budget WBS-nya. ' : 'Minta AMA ' + area + ' atau Regional mengisi budget WBS-nya dulu. ')}));
+    note.appendChild(el('span', {text: 'Belum ada budget WBS untuk ' + area + ' · ' + groupOf(grup) + '. ' + (canWbsRole(area) ? 'Isi dulu budget WBS-nya. ' : 'Minta AMA ' + area + ' mengisi budget WBS-nya dulu. ')}));
     note.appendChild(el('button', {type: 'button', class: 'btn ghost small', text: 'Buka menu WBS', onclick: function(){ (opts.goWbs || goWbsMenu)(area, groupOf(grup)); }}));
     return;
   }
@@ -5992,7 +5992,7 @@ function godAkunForm(a){
   if (a) fu.disabled = true;
   var fn = el('input', {type: 'text', maxlength: '80', value: a ? a.nama : ''});
   var fr = el('select', {'aria-label': 'Peran'});
-  [['AREA', 'Area (AMM/AMS: input plan dan actual)'], ['AMA', 'AMA (seperti Area + isi/ubah budget WBS)'], ['REGIONAL', 'Regional'], ['VIEWER', 'Viewer (hanya melihat)']].concat(self ? [['GOD', 'GOD']] : []).forEach(function(o){ fr.appendChild(el('option', {value: o[0], text: o[1]})); });
+  [['AREA', 'Area (AMM/AMS: input plan dan actual)'], ['AMA', 'AMA (seperti Area + isi/ubah budget WBS)'], ['REGIONAL', 'Regional (semua area, WBS hanya melihat)'], ['VIEWER', 'Viewer (hanya melihat)']].concat(self ? [['GOD', 'GOD']] : []).forEach(function(o){ fr.appendChild(el('option', {value: o[0], text: o[1]})); });
   fr.value = a ? a.role : 'AREA';
   if (self) fr.disabled = true;
   var fa = el('select', {'aria-label': 'Area'}); fa.appendChild(el('option', {value: '', text: 'Pilih area'}));
