@@ -818,10 +818,11 @@ var STATES = [
   {k:'run',   t:'Jalan',          col:'#a21caf'},
   {k:'wait',  t:'Menunggu lapor', col:'#facc15', fg:'#3f3300'},   // kuning terang: teks gelap supaya terbaca
   {k:'done',  t:'Sudah lapor',    col:'#16a34a'},
-  {k:'late',  t:'Telat lapor',    col:'#dc2626'},
-  {k:'batal', t:'Batal',          col:'#94a3b8'}
+  {k:'late',  t:'Telat lapor',    col:'#dc2626'}
 ];
-var STATE_BY = {}; STATES.forEach(function(x){ STATE_BY[x.k] = x; });
+/* Event yang dibatalkan hilang dari web (server tidak mengirimnya lagi); 'batal' hanya cadangan selama layar belum dimuat ulang. */
+var STATE_BY = { batal: {k:'batal', t:'Batal', col:'#94a3b8'} }; STATES.forEach(function(x){ STATE_BY[x.k] = x; });
+function notBatal(ev){ return ev && ev.status !== 'Batal'; }
 var BATAS_LAPOR = 2; // hari setelah event selesai
 function evState(ev){
   var k;
@@ -1077,7 +1078,7 @@ function api(action, data, opts){
 /* ================= DATA CACHE ================= */
 /* Semua event dalam rentang ±beberapa bulan dimuat sekali, disimpan di perangkat, lalu diperbarui diam-diam
    di latar. Pindah menu, ganti bulan, dan buka detail tidak menunggu server lagi. */
-var WIN_BACK = 200, WIN_FWD = 120, STALE_MS = 60 * 1000, CACHE_VER = 3;
+var WIN_BACK = 200, WIN_FWD = 120, STALE_MS = 60 * 1000, CACHE_VER = 4;
 var bgN = 0;
 function bg(on){ bgN = Math.max(0, bgN + (on ? 1 : -1)); $('topbar').classList.toggle('on', bgN > 0); }
 function cacheKey(){ return 'r3cache_' + (S.user ? S.user.username : ''); }
@@ -1088,7 +1089,7 @@ function saveCache(){
 function loadCache(){
   try {
     var c = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
-    if (c && c.v === CACHE_VER && c.win) { S.all = c.all || []; S.win = c.win; S.loadedAt = 0; if (c.metrics) S.metrics = c.metrics; if (c.brands) S.brands = c.brands; return true; }
+    if (c && c.v === CACHE_VER && c.win) { S.all = (c.all || []).filter(notBatal); S.win = c.win; S.loadedAt = 0; if (c.metrics) S.metrics = c.metrics; if (c.brands) S.brands = c.brands; return true; }
   } catch(e) {}
   return false;
 }
@@ -1105,7 +1106,7 @@ function fetchWindow(from, to){
     S.today = res.today || S.today;
     if (res.metrics) S.metrics = res.metrics;
     if (res.brands) S.brands = res.brands;
-    S.all = S.all.filter(function(ev){ return !overlaps(ev, from, to); }).concat(res.events || []);
+    S.all = S.all.filter(function(ev){ return !overlaps(ev, from, to); }).concat((res.events || []).filter(notBatal));
     S.win = S.win ? { from: S.win.from < from ? S.win.from : from, to: S.win.to > to ? S.win.to : to } : { from: from, to: to };
     S.loadedAt = Date.now();
     saveCache();
@@ -1716,11 +1717,7 @@ function renderEventDetail(ev){
   }
   if (ev.can_edit) {
     acts.appendChild(el('button', {class: 'btn ghost', onclick: function(){ closeAllModals(); editPlan(ev); }}, ['Ubah plan']));
-    if (ev.status === 'Batal') {
-      acts.appendChild(el('button', {class: 'btn ghost', onclick: function(){ setStatus(ev, 'Rencana'); }}, ['Aktifkan lagi']));
-    } else {
-      acts.appendChild(el('button', {class: 'btn ghost', onclick: function(){ setStatus(ev, 'Batal'); }}, ['Batalkan ' + jenisOf(ev).toLowerCase()]));
-    }
+    acts.appendChild(el('button', {class: 'btn ghost', onclick: function(){ setStatus(ev, 'Batal'); }}, ['Batalkan ' + jenisOf(ev).toLowerCase()]));
     if (!ev.actual) acts.appendChild(el('button', {class: 'btn red', onclick: function(){ deletePlan(ev); }}, ['Hapus']));
   }
   if (acts.childNodes.length) body.appendChild(acts);
@@ -2010,14 +2007,18 @@ function setStatus(ev, status){
 }
 function doSetStatus(ev, status){
   var j = jenisOf(ev);
-  var okMsg = status === 'Batal' ? j + ' dibatalkan.' : j + ' aktif lagi.';
+  var okMsg = status === 'Batal' ? j + ' dibatalkan dan dihapus dari web.' : j + ' disimpan.';
   // Langsung tampil, server menyusul di latar. Kalau gagal, dikembalikan.
-  var cached = findEvent(ev.event_id), old = cached ? cached.status : ev.status;
+  // Event batal langsung hilang dari semua menu (di Sheet tetap tersimpan dengan status Batal).
+  var idx = S.all.findIndex(function(x){ return x.event_id === ev.event_id; });
+  var removed = status === 'Batal' && idx >= 0 ? S.all.splice(idx, 1)[0] : null;
+  var cached = removed ? null : findEvent(ev.event_id), old = cached ? cached.status : ev.status;
   if (cached) cached.status = status;
-  closeAllModals(); renderView(); toast(okMsg);
+  closeAllModals(); renderView(); if (status === 'Batal' && S.wbs) loadWbs(true); toast(okMsg);
   bg(true);
-  api('setStatus', { id: ev.event_id, status: status }, { retry: 2 }).then(function(){ saveCache(); })
+  api('setStatus', { id: ev.event_id, status: status }, { retry: 2 }).then(function(){ saveCache(); if (status === 'Batal' && S.wbs) loadWbs(true); })
     .catch(function(err){
+      if (removed) S.all.push(removed);
       if (cached) cached.status = old; renderView();
       if (err.code !== 'AUTH') toast('Gagal menyimpan status "' + ev.nama_event + '": ' + err.message, true);
     }).then(function(){ bg(false); });
@@ -4596,8 +4597,18 @@ function konsColOf(h){
   if (/gender|kelamin|\bjk\b|\bsex\b|\bl\/p\b/.test(s)) return 'gender';
   if (/usia|umur|\bage\b|tahun lahir|tgl lahir|tanggal lahir|kelahiran/.test(s)) return 'usia';
   if (/pekerjaan|profesi|kerja|\bjob\b|occupation/.test(s)) return 'pekerjaan';
+  if (/\bhp\b|handphone|ponsel|telp|telepon|phone|whatsapp|\bwa\b|no\.? ?kontak/.test(s)) return 'no_hp';
+  if (/\bnama\b|\bname\b/.test(s)) return 'nama';
   return null;
 }
+/* Nama dan no HP konsumen: disimpan apa adanya (boleh kosong), tidak masuk grafik. */
+var KONS_PRIBADI = [{ k: 'nama', s: 'Nama' }, { k: 'no_hp', s: 'No HP' }];
+function normHp(v){
+  var t = String(v === null || v === undefined ? '' : v).replace(/[^0-9+]/g, '');
+  if (/^8\d{7,12}$/.test(t)) t = '0' + t;          // angka 0 di depan hilang waktu disalin dari Excel
+  return t.slice(0, 20);
+}
+function isHpLike(v){ return /^(\+?62|0)?8\d{7,12}$/.test(String(v || '').replace(/[\s.\-()]/g, '')); }
 var K = { ev: null, q: [], rows: [], kamus: {}, kamusNew: [], dirty: false, all: false, onlyRed: false, ignored: [] };
 function konsKey(k, raw){ return k + '|' + (low(raw) || '-kosong-'); }
 /* Rapikan satu isian. Hasil: nilai baku, '' (sengaja kosong) atau null (perlu dibetulkan). */
@@ -4622,7 +4633,8 @@ function konsNorm(k, raw, seen){
 }
 function konsDerive(){
   var seen = {};
-  K.rows.forEach(function(r){ r.val = {}; K.q.forEach(function(q){ r.val[q.k] = konsNorm(q.k, r.raw[q.k], seen); }); });
+  K.rows.forEach(function(r){ r.val = {}; K.q.forEach(function(q){ r.val[q.k] = konsNorm(q.k, r.raw[q.k], seen); });
+    r.val.nama = String(r.raw.nama || '').replace(/\s+/g, ' ').trim().slice(0, 80); r.val.no_hp = normHp(r.raw.no_hp); });
 }
 function konsBad(){ var n = 0; K.rows.forEach(function(r){ K.q.forEach(function(q){ if (r.val[q.k] === null) n++; }); }); return n; }
 function splitPaste(text){
@@ -4638,16 +4650,34 @@ function konsPaste(text){
   var keys = K.q.map(function(q){ return q.k; });
   K.ignored = [];
   if (known >= 2) {
-    // Ada judul kolom: cocokkan per kata judul. Kolom lain (nama, no HP, waktu) tidak disimpan.
-    var used = {};
+    // Ada judul kolom: cocokkan per kata judul (nama dan no HP ikut). Kolom lain (waktu, dll) tidak disimpan.
+    var used = {}; keys = keys.concat(['nama', 'no_hp']);
     map = hits.map(function(k, i){ if (!k || keys.indexOf(k) < 0 || used[k]) { if (String(head[i]).trim()) K.ignored.push(String(head[i]).trim()); return null; } used[k] = 1; return k; });
     rows = rows.slice(1);
   } else {
     // Tanpa judul: urutan kolom = urutan pertanyaan. Kolom waktu (Google Form) di depan dilewati.
     var off = (rows[0].length > keys.length && /\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s+\d{1,2}[:.]\d{2}/.test(rows[0][0])) ? 1 : 0;
-    map = rows[0].map(function(_, i){ return i >= off && i - off < keys.length ? keys[i - off] : null; });
+    // Kolom no HP dikenali dari isinya (08…/62…); kolom tepat di kirinya yang berisi huruf dianggap nama.
+    var width = Math.max.apply(null, rows.map(function(r){ return r.length; })), hpCol = -1, namaCol = -1;
+    for (var c = off; c < width && hpCol < 0; c++) {
+      var filled = rows.filter(function(r){ return String(r[c] || '').trim(); });
+      if (filled.length && filled.filter(function(r){ return isHpLike(r[c]); }).length >= Math.max(1, filled.length * 0.6)) hpCol = c;
+    }
+    if (hpCol > off) {
+      var lc = hpCol - 1, lv = rows.map(function(r){ return String(r[lc] || '').trim(); }).filter(Boolean);
+      if (lv.length && lv.every(function(v){ return /[a-z]/i.test(v) && normGender(v) === null && normYa(v) === null; })) namaCol = lc;
+    }
+    var qi = 0;
+    map = [];
+    for (var c2 = 0; c2 < width; c2++) {
+      if (c2 < off) map.push(null);
+      else if (c2 === hpCol) map.push('no_hp');
+      else if (c2 === namaCol) map.push('nama');
+      else map.push(qi < keys.length ? keys[qi++] : null);
+    }
     if (off) K.ignored.push('kolom waktu');
-    if (rows[0].length - off > keys.length) K.ignored.push((rows[0].length - off - keys.length) + ' kolom di kanan');
+    var extra = map.filter(function(k, i){ return k === null && i >= off; }).length;
+    if (extra) K.ignored.push(extra + ' kolom di kanan');
   }
   rows.forEach(function(cells){
     var raw = {};
@@ -4698,7 +4728,8 @@ function konsLoad(id){
   api('konsumen', { event_id: id }, { retry: 2 }).then(function(res){
     if (!K.ev || K.ev.event_id !== id) return;
     K.kamus = {}; (res.kamus || []).forEach(function(x){ K.kamus[x.kolom + '|' + x.teks] = x.jadi; });
-    K.rows = (res.rows || []).map(function(r){ var raw = {}; K.q.forEach(function(q){ raw[q.k] = r[q.k] || ''; if (!raw[q.k]) K.kamus[konsKey(q.k, '')] = ''; }); return { raw: raw, saved: true }; });
+    K.pribadi = res.pribadi !== false;
+    K.rows = (res.rows || []).map(function(r){ var raw = {}; K.q.forEach(function(q){ raw[q.k] = r[q.k] || ''; if (!raw[q.k]) K.kamus[konsKey(q.k, '')] = ''; }); raw.nama = r.nama || ''; raw.no_hp = r.no_hp || ''; return { raw: raw, saved: true }; });
     konsDerive(); renderKons();
     if (K.rows.length) renderKonsCharts($('kCharts'), K.q, K.rows.map(function(r){ return r.val; }), K.ev, true);
   }).catch(function(err){ if (err.code !== 'AUTH') toast(err.message, true); }).then(function(){ busy(false); });
@@ -4730,7 +4761,7 @@ $('kSave').addEventListener('click', function(){
   if (!K.ev) { $('kErr').textContent = 'Pilih event dulu.'; return; }
   var bad = konsBad();
   if (bad) { $('kErr').textContent = bad + ' isian merah perlu dibetulkan dulu.'; K.onlyRed = true; renderKons(); return; }
-  var id = K.ev.event_id, rows = K.rows.map(function(r){ var o = {}; K.q.forEach(function(q){ o[q.k] = r.val[q.k] || ''; }); return o; });
+  var id = K.ev.event_id, rows = K.rows.map(function(r){ var o = {}; K.q.forEach(function(q){ o[q.k] = r.val[q.k] || ''; }); o.nama = r.val.nama || ''; o.no_hp = r.val.no_hp || ''; return o; });
   $('kSave').disabled = true; busy(true, 'Menyimpan ' + rows.length + ' data konsumen…');
   api('saveKonsumen', { event_id: id, rows: rows, kamus: K.kamusNew }, { retry: 2 }).then(function(res){
     K.dirty = false; K.kamusNew = [];
@@ -4768,7 +4799,7 @@ function renderKons(){
     if (K.ignored.length) st.appendChild(el('div', {class: 'hint', text: 'Tidak disimpan: ' + K.ignored.join(', ') + '.'}));
   }
   var t = $('kTable'); t.innerHTML = '';
-  t.appendChild(el('thead', null, [el('tr', null, [el('th', {text: 'No'})].concat(K.q.map(function(q){ return el('th', {text: q.s, title: q.t}); }), [el('th', {text: ''})]))]));
+  t.appendChild(el('thead', null, [el('tr', null, [el('th', {text: 'No'})].concat(KONS_PRIBADI.map(function(p){ return el('th', {text: p.s}); }), K.q.map(function(q){ return el('th', {text: q.s, title: q.t}); }), [el('th', {text: ''})]))]));
   var tb = el('tbody');
   var dl = el('datalist', {id: 'kMerekList'});
   var mk = {}; K.rows.forEach(function(r){ if (r.val && r.val.merek_rokok) mk[r.val.merek_rokok] = 1; });
@@ -4779,7 +4810,7 @@ function renderKons(){
     if (K.onlyRed && !red) return;
     if (!red && shown >= limit) return;
     if (!red) shown++;
-    var tr = el('tr', {class: red ? 'redrow' : ''}, [el('td', {text: i + 1})]);
+    var tr = el('tr', {class: red ? 'redrow' : ''}, [el('td', {text: i + 1})].concat(KONS_PRIBADI.map(function(p){ var v = r.val[p.k]; return el('td', {text: v || '-', class: v ? 'kp' : 'muted'}); })));
     K.q.forEach(function(q){
       var v = r.val[q.k], raw = r.raw[q.k];
       if (v !== null) { tr.appendChild(el('td', {text: v === '' ? '(kosong)' : v, class: v === '' ? 'muted' : '', title: raw && raw !== v ? 'Ditulis: ' + raw : ''})); return; }
@@ -4801,7 +4832,7 @@ function renderKons(){
     tr.appendChild(el('td', null, [el('button', {class: 'rmx', type: 'button', text: '✕', 'aria-label': 'Hapus baris ' + (i + 1), onclick: function(){ K.rows.splice(i, 1); K.dirty = true; renderKons(); }})]));
     tb.appendChild(tr);
   });
-  if (!n) tb.appendChild(el('tr', null, [el('td', {colspan: String(K.q.length + 2), class: 'hint', text: 'Tabel kosong'})]));
+  if (!n) tb.appendChild(el('tr', null, [el('td', {colspan: String(K.q.length + 4), class: 'hint', text: 'Tabel kosong'})]));
   t.appendChild(tb);
   t.appendChild(dl);
   var hidden = n - shown - K.rows.filter(function(r){ return K.q.some(function(q){ return r.val[q.k] === null; }); }).length;
@@ -4890,9 +4921,11 @@ function konsExcel(ev, Q, vals){
       r.items.forEach(function(x){ var rw = ws.addRow([x.t, x.n, r.total ? x.n / r.total : 0]); rw.getCell(3).numFmt = '0.0%'; });
     });
     var wd = wb.addWorksheet('Data');
-    wd.columns = [{ header: 'No', width: 6 }].concat(Q.map(function(q){ return { header: q.s, width: Math.max(14, q.s.length + 4) }; }));
+    var P = vals.some(function(v){ return v.nama !== undefined || v.no_hp !== undefined; }) ? KONS_PRIBADI : [];
+    wd.columns = [{ header: 'No', width: 6 }].concat(P.map(function(p){ return { header: p.s, width: p.k === 'nama' ? 24 : 16 }; }), Q.map(function(q){ return { header: q.s, width: Math.max(14, q.s.length + 4) }; }));
     wd.getRow(1).eachCell(function(c){ c.font = { bold: true }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT } }; });
-    vals.forEach(function(v, i){ wd.addRow([i + 1].concat(Q.map(function(q){ return q.k === 'kualitas' && v[q.k] ? Number(v[q.k]) : (v[q.k] || ''); }))); });
+    vals.forEach(function(v, i){ wd.addRow([i + 1].concat(P.map(function(p){ return String(v[p.k] || ''); }), Q.map(function(q){ return q.k === 'kualitas' && v[q.k] ? Number(v[q.k]) : (v[q.k] || ''); }))); });
+    if (P.length) wd.getColumn(3).numFmt = '@';
     return wb.xlsx.writeBuffer();
   }).then(function(buf){
     var name = ('Data_Konsumen_' + ev.nama_event + '_' + ev.area).replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') + '.xlsx';
@@ -4912,7 +4945,7 @@ function konsumenSection(ev){
       var Q = konsQuestions(ev);
       var save = K.kamus; K.kamus = {}; var saveQ = K.q, saveEv = K.ev; K.q = Q; K.ev = ev;
       var seen = {};
-      var vals = (res.rows || []).map(function(r){ var o = {}; Q.forEach(function(q){ o[q.k] = r[q.k] ? konsNorm(q.k, r[q.k], seen) || r[q.k] : ''; }); return o; });
+      var vals = (res.rows || []).map(function(r){ var o = {}; Q.forEach(function(q){ o[q.k] = r[q.k] ? konsNorm(q.k, r[q.k], seen) || r[q.k] : ''; }); if (res.pribadi) { o.nama = r.nama || ''; o.no_hp = r.no_hp || ''; } return o; });
       K.kamus = save; K.q = saveQ; K.ev = saveEv;
       renderKonsCharts(box, Q, vals, ev, true);
     }).catch(function(err){ box.innerHTML = ''; box.appendChild(el('p', {class: 'hint', text: err.message})); });
