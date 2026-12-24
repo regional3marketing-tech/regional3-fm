@@ -412,6 +412,7 @@
   }
   /* ---------- WBS, lampiran, data konsumen (24 Des) ---------- */
   .wtable{min-width:640px}
+  .wtable td.wac{white-space:nowrap}.wtable td.wac .btn{margin:2px 0 2px 4px}.wtable .wdel{color:#c0392b}
   .wtable td .sub{display:block;font-size:11px;color:var(--ink3);font-weight:500}
   .wtable td.wno{font-weight:700;text-align:left}
   .wtable td.neg{color:#c0392b;font-weight:700}.wtable td.pos{color:#15803d;font-weight:700}
@@ -4774,7 +4775,8 @@ function renderWbs(){
       el('td', {text: rp(w.total)}),
       el('td', null, [el('span', null, [rp(w.realisasi), w.n ? el('a', {class: 'sub wlink', text: w.n + ' event', onclick: function(e){ e.stopPropagation(); openWbsEvents(w); }}) : el('span', {class: 'sub', text: '0 event'})])]),
       el('td', {class: s < 0 ? 'neg' : 'pos'}, [el('span', null, [rp(s), s < 0 ? el('span', {class: 'sub', text: 'Lewat budget'}) : null])])
-    ].concat(ed ? [el('td', null, [w.can_edit ? el('button', {class: 'btn ghost small', type: 'button', text: 'Ubah', onclick: function(e){ e.stopPropagation(); openWbsForm(w); }}) : ''])] : []));
+    ].concat(ed ? [el('td', {class: 'wac'}, w.can_edit ? [el('button', {class: 'btn ghost small', type: 'button', text: 'Ubah', onclick: function(e){ e.stopPropagation(); openWbsForm(w); }}),
+      el('button', {class: 'btn ghost small wdel', type: 'button', text: 'Hapus', onclick: function(e){ e.stopPropagation(); wbsDelete(w); }})] : [''])] : []));
     tr.addEventListener('click', function(){ if (w.n) openWbsEvents(w); });
     tb.appendChild(tr);
   });
@@ -4795,6 +4797,23 @@ function openWbsEvents(w){
   });
   body.appendChild(el('div', {class: 'tot-line', style: 'margin-top:8px', text: 'Realisasi: ' + rp(w.realisasi) + ' dari ' + w.n + ' event'}));
   showModal('Event WBS ' + w.no_wbs, body);
+}
+/* Hapus WBS (AMA areanya sendiri, GOD semua area). Boleh walau sudah dipakai: event yang memakainya jadi tanpa No WBS. */
+function wbsDelete(w, inForm){
+  var n = w.n || 0;
+  askYesNo({ title: 'Hapus WBS ' + w.no_wbs + '?', text: w.grup + ' · ' + w.area + ' · total ' + rp(w.total) + '. ' +
+    (n ? 'Dipakai ' + n + ' event. Event itu tetap ada tapi jadi tanpa No WBS, dan perlu dipilih WBS lagi lewat Ubah plan. ' : 'Belum dipakai event mana pun. ') + 'WBS yang dihapus tidak bisa dikembalikan dari web.',
+    yes: 'Ya, hapus', no: 'Tidak', danger: true }).then(function(ok){
+    if (!ok) return;
+    busy(true, 'Menghapus WBS…');
+    api('deleteWbs', { wbs_id: w.wbs_id }).then(function(r){
+      if (inForm) closeModal(true);
+      toast('WBS ' + w.no_wbs + ' dihapus' + (r.n_event ? '; ' + r.n_event + ' event jadi tanpa No WBS.' : '.'));
+      if (r.n_event) { S.loadedAt = 0; try { localStorage.removeItem(cacheKey()); } catch(e) {} var win = S.win; if (win) fetchWindow(win.from, win.to).then(function(){ renderView(); }).catch(function(){}); }
+      return loadWbs(true);
+    }).then(function(){ renderWbs(); refreshPlanWbs(); })
+      .catch(function(e){ if (e.code !== 'AUTH') toast(e.message, true); }).then(function(){ busy(false); });
+  });
 }
 function openWbsForm(w, pre){
   pre = pre || {};
@@ -4817,13 +4836,7 @@ function openWbsForm(w, pre){
   var err = el('div', {class: 'err'});
   var save = el('button', {class: 'btn', type: 'button', text: w ? 'Simpan perubahan' : 'Simpan WBS'});
   var acts = el('div', {class: 'acts'}, [save]);
-  if (w && !w.n && w.can_edit) acts.insertBefore(el('button', {class: 'btn red', type: 'button', text: 'Hapus', onclick: function(){
-    askYesNo({ title: 'Hapus WBS ini?', text: w.no_wbs + ' · ' + w.grup + ' · ' + w.area + '. Belum dipakai event mana pun.', yes: 'Ya, hapus', no: 'Tidak', danger: true }).then(function(ok){
-      if (!ok) return;
-      busy(true, 'Menghapus WBS…');
-      api('deleteWbs', { wbs_id: w.wbs_id }).then(function(){ closeModal(true); toast('WBS dihapus.'); return loadWbs(true); }).then(function(){ renderWbs(); refreshPlanWbs(); })
-        .catch(function(e){ if (e.code !== 'AUTH') err.textContent = e.message; }).then(function(){ busy(false); });
-    }); }}), save);
+  if (w && w.can_edit) acts.insertBefore(el('button', {class: 'btn red', type: 'button', text: 'Hapus', onclick: function(){ wbsDelete(w, true); }}), save);
   body.appendChild(err); body.appendChild(acts);
   save.addEventListener('click', function(){
     err.textContent = '';
