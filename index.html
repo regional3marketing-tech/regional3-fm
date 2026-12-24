@@ -280,6 +280,32 @@
   .dash-cards .l{font-size:12px;color:var(--ink2)}
   .tblwrap{overflow-x:auto;background:#fff;border-radius:var(--r);box-shadow:var(--sh)}
   .dtable{border-collapse:collapse;font-size:13px;min-width:760px;width:100%}
+  /* Cetak Foto */
+  .cf-card{margin-bottom:14px}
+  .cf-card h3{margin:0 0 10px;font-size:16px}
+  .cf-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .cf-pick{position:relative;cursor:pointer}
+  .cf-pick input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+  .cf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-top:10px}
+  .cf-grid button{padding:0;border-radius:10px;overflow:hidden;position:relative;aspect-ratio:1;background:#eef2f0;border:2px solid var(--line);cursor:pointer}
+  .cf-grid button.on{border-color:var(--g700);border-width:3px}
+  .cf-grid img{width:100%;height:100%;object-fit:cover;display:block}
+  .cf-grid span{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;border-radius:6px;padding:0 6px}
+  .cf-grid i{font-style:normal;font-size:12px;color:var(--ink3);padding:6px;display:block}
+  .cf-selbar{margin-top:10px}
+  .cf-del{color:#c0392b}
+  .cf-lbl{font-size:13px;font-weight:700;margin:12px 0 6px;color:var(--ink2)}
+  .cf-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;max-width:420px}
+  .cf-info{font-size:14px;margin:12px 0 0;padding:10px 12px;background:#f1f5f3;border-radius:10px}
+  .cf-nm{display:block;font-size:13px;font-weight:600;margin-top:8px}
+  .cf-nm input{width:100%;margin-top:4px;font-weight:400}
+  .cf-nm input.empty{border-color:#c0392b}
+  .cf-nmstat{font-weight:600;font-size:14px;margin:8px 0 0}.cf-nmstat.bad{color:#c0392b}.cf-nmstat.ok{color:#15803d}
+  .cf-prog{height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin-top:10px}
+  .cf-prog div{height:100%;width:0;background:var(--g700)}
+  #cfPages{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:12px}
+  #cfPages canvas{width:100%;max-width:440px;height:auto;box-shadow:0 1px 6px rgba(0,0,0,.25);background:#fff}
+  #cfPages small{font-size:12px;color:var(--ink3);margin-top:-6px}
   .godtable{min-width:680px}
   #arCards{grid-template-columns:repeat(3,minmax(0,1fr))}
   @media (max-width:520px){ #arCards .kbox{padding:10px 10px} #arCards .kl{font-size:11px} #arCards .kn{font-size:20px} }
@@ -557,6 +583,7 @@
     <nav class="side-nav" id="nav">
       <button class="nv" data-v="dash"><span class="ic"><svg><use href="#ic-dash"/></svg></span>Dashboard</button>
       <button class="nv" data-v="wbs" id="navWbs"><span class="ic"><svg><use href="#ic-wbs"/></svg></span>WBS</button>
+      <button class="nv" data-v="cetak" id="navCetak"><span class="ic"><svg><use href="#ic-cam"/></svg></span>Cetak Foto</button>
       <div class="sec-t">Event</div>
       <button class="nv on" data-v="kalender"><span class="ic"><svg><use href="#ic-cal"/></svg></span>Kalender Event</button>
       <button class="nv" data-v="plan" id="navPlan"><span class="ic"><svg><use href="#ic-plus"/></svg></span>Input Plan</button>
@@ -775,6 +802,50 @@
       <p class="hint" style="margin:10px 2px">*% Ach = total trial dibagi seluruh target trial periode ini (yang batal tidak dihitung). Target milik grup brand di plan; trial diisi per SKU dan dijumlahkan ke grupnya. Terlaksana = tanggal selesai sudah lewat. Event dihitung di periode tanggal mulainya. Ketuk grup atau SKU untuk memfilter. Ketuk baris area untuk melihat rayonnya, ketuk baris rayon untuk melihat kalendernya. Event lama yang belum dipilih rayonnya masuk "Belum diisi"; rayonnya dipilih saat Isi Actual.</p>
     </div>
 
+
+
+    <!-- Cetak Foto: kolase foto untuk dicetak. Semua di browser ini, tidak disimpan ke Sheet atau Drive. -->
+    <div id="v-cetak" class="view hidden">
+      <div class="card cf-card">
+        <h3>1. Foto</h3>
+        <div class="cf-row">
+          <label class="btn cf-pick">+ Pilih foto<input id="cfFile" type="file" accept="image/*" multiple></label>
+          <button class="btn ghost small" id="cfClear" type="button">Hapus semua</button>
+        </div>
+        <p class="hint" id="cfCount">Belum ada foto. Bisa pilih banyak foto sekaligus.</p>
+        <div class="cf-grid" id="cfThumbs"></div>
+        <div class="cf-row cf-selbar hidden" id="cfSel">
+          <button class="btn ghost small" id="cfLeft" type="button">Geser ke kiri</button>
+          <button class="btn ghost small" id="cfRight" type="button">Geser ke kanan</button>
+          <button class="btn ghost small cf-del" id="cfDel" type="button">Hapus foto ini</button>
+        </div>
+      </div>
+      <div class="card cf-card">
+        <h3>2. Pengaturan cetak</h3>
+        <div class="cf-lbl">Ukuran kertas</div>
+        <div class="seg cf-seg" id="cfPaper"><button type="button" data-v="A4">A4</button><button type="button" data-v="Letter">Letter</button><button type="button" data-v="F4">F4</button></div>
+        <div class="cf-lbl">Jumlah foto per baris</div>
+        <div class="seg cf-seg" id="cfPer"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button></div>
+        <label class="f" style="margin-top:12px"><span>Judul di atas halaman <i>(boleh kosong)</i></span><input type="text" id="cfTitle" maxlength="80" placeholder="Contoh: Dokumentasi closing program"></label>
+        <p class="cf-info" id="cfInfo">Pilih foto dulu untuk melihat jumlah halaman.</p>
+        <div class="cf-lbl">Nama tiap baris <i>(wajib diisi semua)</i></div>
+        <div id="cfNames"></div>
+        <p class="cf-nmstat" id="cfNmStat"></p>
+        <p class="hint">Satu halaman berisi 2 baris, masing-masing setengah halaman. 1 foto = 1 kotak besar, 2 foto berdampingan, 3 atau 4 foto disusun 2 x 2. Foto bisa diputar 90 derajat supaya lebih besar, tapi tidak dipotong atau ditarik. Nama baris tercetak di atas foto baris itu, di dalam garis potong. Margin sempit 1,27 cm.</p>
+      </div>
+      <div class="card cf-card">
+        <h3>3. Hasil</h3>
+        <div class="cf-row">
+          <button class="btn" id="cfPdf" type="button" disabled>⬇ Simpan PDF</button>
+          <button class="btn ghost" id="cfXlsx" type="button" disabled>⬇ Simpan Excel</button>
+          <button class="btn ghost hidden" id="cfOpen" type="button">Buka PDF untuk dicetak</button>
+        </div>
+        <div class="cf-prog hidden" id="cfProg"><div></div></div>
+        <p class="hint" id="cfMsg"></p>
+        <p class="hint">Foto tidak dikirim ke mana pun dan tidak disimpan di Google Sheet atau Drive. Pilihan foto dan nama baris disimpan sementara di browser ini supaya tidak hilang kalau halaman termuat ulang, lalu dihapus setelah PDF atau Excel diunduh, atau saat keluar. Saat mencetak, pilih skala 100% (ukuran sebenarnya).</p>
+        <div id="cfPages"></div>
+      </div>
+    </div>
 
     <!-- GOD: Log in History -->
     <div id="v-loghist" class="view hidden">
@@ -1294,6 +1365,7 @@ $('loginForm').addEventListener('submit', function(e){
 });
 
 function logout(silent){
+  if (!silent) cfLogout(); else { CF.loaded = false; CF.photos = []; CF.names = []; }   // sesi habis: draf tetap ada untuk login berikutnya
   try { localStorage.removeItem(cacheKey()); sessionStorage.removeItem(BOOT_KEY); sessionStorage.removeItem(VIEW_KEY); } catch(e) {}
   S.token = null; S.user = null; store(TOKEN_KEY, null); try { sessionStorage.removeItem(GOD_TOK); } catch(e) {}
   S.all = []; S.win = null; S.loadedAt = 0; S.events = []; S.dEvents = []; S.actEvents = []; S.thumbCache = {};
@@ -1421,7 +1493,7 @@ function startApp(user, areas, metrics, brands, view, rayons){
 function validView(v){ return !!(TITLES[v] && (v !== 'plan' || canEditRole()) && (v !== 'actual' || canEditRole()) && (v !== 'konsumen' || canEditRole()) && (['loghist', 'akunreg', 'godset'].indexOf(v) < 0 || isGod())); }
 
 /* ================= NAVIGASI ================= */
-var TITLES = { kalender: 'Kalender Event', actual: 'Isi Actual', telat: 'Telat Report', plan: 'Input Plan', dash: 'Dashboard', akun: 'Profil', wbs: 'WBS', konsumen: 'Data Konsumen', loghist: 'Log in History', akunreg: 'Register Akun', godset: 'Kendali GOD' };
+var TITLES = { kalender: 'Kalender Event', actual: 'Isi Actual', telat: 'Telat Report', plan: 'Input Plan', dash: 'Dashboard', akun: 'Profil', wbs: 'WBS', konsumen: 'Data Konsumen', loghist: 'Log in History', akunreg: 'Register Akun', godset: 'Kendali GOD', cetak: 'Cetak Foto' };
 Array.prototype.forEach.call(document.querySelectorAll('#nav .nv[data-v]'), function(b){
   b.addEventListener('click', function(){ go(b.getAttribute('data-v')); });
 });
@@ -1509,7 +1581,7 @@ function go(v, how){
     b.classList.toggle('on', b.getAttribute('data-v') === v);
   });
   $('topTitle').textContent = TITLES[v] || 'Regional 3 FM';
-  ['kalender','actual','telat','plan','dash','akun','wbs','konsumen','loghist','akunreg','godset'].forEach(function(x){ $('v-' + x).classList.toggle('hidden', x !== v); });
+  ['kalender','actual','telat','plan','dash','akun','wbs','konsumen','loghist','akunreg','godset','cetak'].forEach(function(x){ $('v-' + x).classList.toggle('hidden', x !== v); });
   closeUserMenu();
   window.scrollTo(0, 0);
   if (v === 'kalender') loadMonth();
@@ -1523,6 +1595,7 @@ function go(v, how){
   if (v === 'loghist') openLogHist();
   if (v === 'akunreg') openAkunReg();
   if (v === 'godset') openGodSet();
+  if (v === 'cetak') openCetak();
 }
 
 /* ================= KALENDER ================= */
@@ -5911,7 +5984,492 @@ function goKonsumen(id){ S.kWant = id; if (K.ev && K.ev.event_id !== id && !K.di
 window.__r3 = { S: S, findEvent: findEvent, openEvent: openEvent, openActualForm: openActualForm, closeModal: closeModal, logout: logout, buildEventPdf: buildEventPdf, rankData: rankData,
   buildWaReport: buildWaReport, buildWorkbook: buildWorkbook, buildTelatWorkbook: buildTelatWorkbook, telatList: telatList, daysLate: daysLate, brandData: brandData, dashData: dashData, dashList: dashList, excelScope: excelScope, periodRange: periodRange,
   guessRayon: guessRayon, normUsia: normUsia, normGender: normGender, normKerja: normKerja, normYa: normYa, normInfo: normInfo, normKualitas: normKualitas,
-  merekCanon: merekCanon, konsPaste: konsPaste, K: K, G: G, mergeBukti: mergeBukti, deviceName: deviceName, isGod: isGod, canWbsRole: canWbsRole, loadWbs: loadWbs, scanPage: scanPage, guessQuad: guessQuad, pagesToPdfB64: pagesToPdfB64, konsQuestions: konsQuestions };
+  merekCanon: merekCanon, konsPaste: konsPaste, K: K, G: G, CF: CF, KOL: KOL, cfLogout: cfLogout, mergeBukti: mergeBukti, deviceName: deviceName, isGod: isGod, canWbsRole: canWbsRole, loadWbs: loadWbs, scanPage: scanPage, guessQuad: guessQuad, pagesToPdfB64: pagesToPdfB64, konsQuestions: konsQuestions };
+
+/* ================= CETAK FOTO (kolase foto untuk dicetak) =================
+   Semua berjalan di browser ini: foto tidak dikirim ke server, Sheet atau Drive. Draf (foto, pengaturan, nama baris)
+   disimpan sementara di browser (IndexedDB) per akun, dihapus setelah file diunduh atau saat keluar. */
+var KOL = (function(){
+/* ===== inti: tata letak, PDF, Excel (sama dengan aplikasi Android) ===== */
+const MM=72/25.4,MARGIN=12.7*MM,GAP=2.5*MM,HEADER=7*MM,CUT=6*MM,DEF_ASPECT=4/3,LABEL_H=5*MM,LABEL_FONT=9;
+const cleanLabel=(names,i)=>names&&typeof names[i]==='string'?names[i].replace(/[\r\n\t]+/g,' ').trim():'';
+/* lebar huruf Helvetica-Bold (per 1000) agar nama bisa diletakkan di tengah */
+const HB=(()=>{const m={' ':278,'.':278,',':278,'-':333,'(':333,')':333,'/':278,'&':722,':':333,"'":238,'"':474,'!':333,'+':584},U='722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611'.split(' '),Lw='556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500'.split(' ');
+  for(let i=0;i<26;i++){m[String.fromCharCode(65+i)]=+U[i];m[String.fromCharCode(97+i)]=+Lw[i]}for(let i=0;i<10;i++)m[String(i)]=556;return m})();
+const textW=(t,size)=>{let w=0;for(const ch of t)w+=HB[ch]||600;return w*size/1000};
+const fitLabel=(t,maxW)=>{if(textW(t,LABEL_FONT)<=maxW)return t;let s=t;while(s.length>1&&textW(s+'...',LABEL_FONT)>maxW)s=s.slice(0,-1);return s.trimEnd()+'...'};
+const PAPERS={A4:{name:'A4',w:210*MM,h:297*MM,code:9},Letter:{name:'Letter',w:612,h:792,code:1},F4:{name:'F4',w:215*MM,h:330*MM,code:14}};
+/* satu halaman = 2 baris (2 outlet). Area tiap baris dibagi rata jadi kotak sesuai jumlah foto
+   (2 foto berdampingan, 3 atau 4 foto = 2x2), susunan dipilih yang membuat foto paling besar.
+   Foto boleh diputar 90 derajat kalau jadi lebih besar. Foto selalu utuh, tidak dipotong. */
+const rowsPerPage=()=>2;
+function fit(a,cw,ch){
+  const f=ar=>{let w=cw,h=cw/ar;if(h>ch){h=ch;w=ch*ar}return{w,h}},n=f(a),r=f(1/a);
+  return r.w*r.h>n.w*n.h*1.02?{w:r.w,h:r.h,rot:true}:{w:n.w,h:n.h,rot:false};
+}
+function arrange(as,W,H){
+  let best=null;const k=as.length;
+  for(let c=1;c<=k;c++){
+    const rows=Math.ceil(k/c),cw=(W-(c-1)*GAP)/c,ch=(H-(rows-1)*GAP)/rows;
+    const area=as.reduce((s,a)=>{const f=fit(a,cw,ch);return s+f.w*f.h},0);
+    if(!best||area>best.area*1.01)best={cols:c,rows,cw,ch,area};
+  }
+  return best;
+}
+function layout(paper,perRow,aspects,withHeader,names){
+  perRow=Math.max(1,Math.min(4,perRow));
+  const headerH=withHeader?HEADER:0,contentW=paper.w-2*MARGIN,top=MARGIN+headerH,availH=paper.h-MARGIN-top;
+  const rpp=rowsPerPage(perRow),slotH=(availH-(rpp-1)*GAP)/rpp;
+  const r={paper,perRow,headerH,top,contentW,rowsPerPage:rpp,slotH,totalRows:Math.ceil(aspects.length/perRow),pages:[]};
+  let page=null;
+  for(let st=0,ri=0;st<aspects.length;st+=perRow,ri++){
+    const as=aspects.slice(st,st+perRow).map(a=>a>0.05&&a<20?a:DEF_ASPECT),k=as.length;
+    const label=cleanLabel(names,ri),labelH=label?LABEL_H:0,g=arrange(as,contentW,slotH-labelH);
+    const slot=ri%rpp;if(slot===0){page={rows:[],cells:[],boxes:[]};r.pages.push(page)}
+    const slotY=top+slot*(slotH+GAP),blockY=slotY+labelH,blockH=slotH-labelH;
+    const row={slotY,slotH,label,labelH,padTop:0,blockX:MARGIN,blockY,blockW:contentW,blockH,cols:g.cols,cells:[],boxes:[]};
+    as.forEach((a,j)=>{
+      const line=Math.floor(j/g.cols),inLine=Math.min(g.cols,k-line*g.cols),lineW=inLine*g.cw+(inLine-1)*GAP;
+      const bx=MARGIN+(contentW-lineW)/2+(j%g.cols)*(g.cw+GAP),by=blockY+line*(g.ch+GAP),box={x:bx,y:by,w:g.cw,h:g.ch};
+      const f=fit(a,g.cw,g.ch),c={index:st+j,x:bx+(g.cw-f.w)/2,y:by+(g.ch-f.h)/2,w:f.w,h:f.h,rot:f.rot,box};
+      row.cells.push(c);row.boxes.push(box);page.cells.push(c);page.boxes.push(box);
+    });
+    page.rows.push(row);
+  }
+  return r;
+}
+function cutLines(page){if(!page.rows.length)return[];const ys=page.rows.map(r=>r.slotY-GAP/2),l=page.rows[page.rows.length-1];ys.push(l.slotY+l.slotH+GAP/2);return ys}
+const countOf=L=>L.pages.reduce((a,p)=>a+p.cells.length,0);
+/* JPEG apa adanya: ukuran, jumlah warna, orientasi EXIF */
+function jpegInfo(d){
+  if(!d||d.length<4||d[0]!==0xFF||d[1]!==0xD8)return null;
+  const u16=p=>(d[p]<<8)|d[p+1];let orientation=1,adobe=false,i=2;
+  while(i+4<=d.length){
+    if(d[i]!==0xFF)return null;const m=d[i+1];
+    if(m===0xFF){i++;continue}
+    if(m===0xD8||m===0x01||(m>=0xD0&&m<=0xD7)){i+=2;continue}
+    if(m===0xD9||m===0xDA)return null;
+    const len=u16(i+2);if(len<2||i+2+len>d.length)return null;const s=i+4,end=i+2+len;
+    if(m===0xE1&&len>=16&&d[s]===69&&d[s+1]===120&&d[s+2]===105&&d[s+3]===102){
+      try{const t=s+6,le=d[t]===73,r16=p=>le?d[p]|(d[p+1]<<8):(d[p]<<8)|d[p+1],r32=p=>le?(d[p]|(d[p+1]<<8)|(d[p+2]<<16)|(d[p+3]<<24))>>>0:((d[p]<<24)|(d[p+1]<<16)|(d[p+2]<<8)|d[p+3])>>>0;
+        const ifd=r32(t+4),p=t+ifd;
+        if(ifd>=8&&p+2<=end){const n=r16(p);for(let k=0;k<n;k++){const e=p+2+k*12;if(e+12>end)break;if(r16(e)===0x0112){const o=r16(e+8);if(o>=1&&o<=8)orientation=o;break}}}
+      }catch(e){}
+    }else if(m===0xEE&&len>=7&&d[s]===65&&d[s+1]===100&&d[s+2]===111&&d[s+3]===98&&d[s+4]===101){adobe=true}
+    else if(m===0xC0||m===0xC1||m===0xC2){
+      const h=u16(s+1),w=u16(s+3),comps=d[s+5];
+      if(!w||!h||(comps!==1&&comps!==3&&comps!==4))return null;
+      return{data:d,width:w,height:h,components:comps,adobe,orientation};
+    }else if(m>=0xC3&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC)return null;
+    i+=2+len;
+  }
+  return null;
+}
+const f2=v=>String(Math.round(v*100)/100||0);
+const f4=v=>String(Math.round(v*1e4)/1e4||0);
+const latin=s=>{const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);b[i]=c<256?c:63}return b};
+function pdfEsc(s){let o='';for(const ch of s){const c=ch.charCodeAt(0);o+=(ch==='('||ch===')'||ch==='\\')?'\\'+ch:c<32?' ':c>255?'?':ch}return o}
+function matrix(o,x,y,w,h){
+  switch(o){
+    case 2:return[-w,0,0,h,x+w,y];case 3:return[-w,0,0,-h,x+w,y+h];case 4:return[w,0,0,-h,x,y+h];
+    case 5:return[0,-h,-w,0,x+w,y+h];case 6:return[0,-h,w,0,x,y+h];case 7:return[0,h,w,0,x,y];case 8:return[0,h,-w,0,x+w,y];
+    default:return[w,0,0,h,x,y];
+  }
+}
+/* src.original(i): foto asli (orientasi EXIF apa pun); src.upright(i): foto tegak RGB */
+async function buildPdf(L,src,title,prog){
+  const parts=[],offs=[0];let pos=0;
+  const w=s=>{const b=latin(s);parts.push(b);pos+=b.length},wb=b=>{parts.push(b);pos+=b.length};
+  const reserve=()=>{offs.push(-1);return offs.length-1},begin=o=>{offs[o]=pos;w(o+' 0 obj\n')};
+  const rect=(x,y,ww,hh)=>f2(x)+' '+f2(y)+' '+f2(ww)+' '+f2(hh)+' re';
+  w('%PDF-1.4\n%âãÏÓ\n');
+  const catalog=reserve(),pages=reserve(),font=reserve(),fontB=reserve(),hasTitle=!!(title&&title.trim());
+  const total=countOf(L),pw=L.paper.w,ph=L.paper.h,pageObjs=[];let done=0,pageNo=0;
+  for(const page of L.pages){
+    pageNo++;let c='',xobj='';
+    for(const b of page.boxes)c+='q 0.75 G 0.5 w '+rect(b.x,ph-b.y-b.h,b.w,b.h)+' S Q\n';
+    for(const cell of page.cells){
+      const img=await src.original(cell.index),bx=cell.x,by=ph-cell.y-cell.h;
+      if(img){
+        const obj=reserve();begin(obj);
+        const cs=img.components===1?'/DeviceGray':img.components===4?'/DeviceCMYK':'/DeviceRGB',dec=img.components===4&&img.adobe?' /Decode [1 0 1 0 1 0 1 0]':'';
+        w('<< /Type /XObject /Subtype /Image /Width '+img.width+' /Height '+img.height+' /ColorSpace '+cs+dec+' /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.data.length+' >>\nstream\n');
+        wb(img.data);w('\nendstream\nendobj\n');
+        xobj+='/Im'+obj+' '+obj+' 0 R ';
+        /* diputar 90 derajat searah jarum jam: foto tegak (lebar = tinggi kotak) dipetakan ke kotak tujuan */
+        if(cell.rot)c+='q 0 -1 1 0 '+f2(bx)+' '+f2(by+cell.h)+' cm '+matrix(img.orientation,0,0,cell.h,cell.w).map(f2).join(' ')+' cm /Im'+obj+' Do Q\n';
+        else c+='q '+matrix(img.orientation,bx,by,cell.w,cell.h).map(f2).join(' ')+' cm /Im'+obj+' Do Q\n';
+      }else{
+        c+='q 0.9 g '+rect(bx,by,cell.w,cell.h)+' f Q\n';
+        c+='BT /F1 8 Tf 0.3 g '+f2(bx+4)+' '+f2(by+cell.h/2)+' Td (Foto '+(cell.index+1)+' gagal dibaca) Tj ET\n';
+      }
+      done++;if(prog)prog(done,total);
+    }
+    for(const row of page.rows)if(row.labelH>0){const lt=fitLabel(row.label,L.contentW),lx=MARGIN+(L.contentW-textW(lt,LABEL_FONT))/2;c+='BT /F2 '+f2(LABEL_FONT)+' Tf 0 g '+f2(lx)+' '+f2(ph-(row.blockY-1.6*MM))+' Td ('+pdfEsc(lt)+') Tj ET\n'}
+    for(const ly of cutLines(page)){const yy=ph-ly;c+='q 0.55 G 0.6 w [3 2] 0 d '+f2(CUT)+' '+f2(yy)+' m '+f2(pw-CUT)+' '+f2(yy)+' l S Q\n'}
+    if(hasTitle){
+      const base=ph-MARGIN-10,hal='Hal. '+pageNo+'/'+L.pages.length;
+      c+='BT /F1 10 Tf 0 g '+f2(MARGIN)+' '+f2(base)+' Td ('+pdfEsc(title.trim())+') Tj ET\n';
+      c+='BT /F1 9 Tf 0.35 g '+f2(pw-MARGIN-hal.length*4.6)+' '+f2(base)+' Td ('+hal+') Tj ET\n';
+    }
+    const content=latin(c),co=reserve();begin(co);
+    w('<< /Length '+content.length+' >>\nstream\n');wb(content);w('\nendstream\nendobj\n');
+    const po=reserve();begin(po);
+    w('<< /Type /Page /Parent '+pages+' 0 R /MediaBox [0 0 '+f2(pw)+' '+f2(ph)+'] /Resources << /Font << /F1 '+font+' 0 R /F2 '+fontB+' 0 R >> /XObject << '+xobj+'>> >> /Contents '+co+' 0 R >>\nendobj\n');
+    pageObjs.push(po);
+  }
+  begin(font);w('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n');
+  begin(fontB);w('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n');
+  begin(pages);w('<< /Type /Pages /Count '+pageObjs.length+' /Kids [ '+pageObjs.map(p=>p+' 0 R ').join('')+'] >>\nendobj\n');
+  begin(catalog);w('<< /Type /Catalog /Pages '+pages+' 0 R /ViewerPreferences << /PrintScaling /None >> >>\nendobj\n');
+  const xref=pos;
+  w('xref\n0 '+offs.length+'\n0000000000 65535 f \n');
+  for(let i=1;i<offs.length;i++)w(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  w('trailer\n<< /Size '+offs.length+' /Root '+catalog+' 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return parts;
+}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){
+  const te=new TextEncoder(),parts=[],cd=[];let off=0;
+  const d=new Date(),time=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),date=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  for(const f of files){
+    const nm=te.encode(f.name),crc=crc32(f.data),n=f.data.length,h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(10,time,true);h.setUint16(12,date,true);
+    h.setUint32(14,crc,true);h.setUint32(18,n,true);h.setUint32(22,n,true);h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer),nm,f.data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(12,time,true);c.setUint16(14,date,true);
+    c.setUint32(16,crc,true);c.setUint32(20,n,true);c.setUint32(24,n,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cd.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+n;
+  }
+  const cdSize=cd.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdSize,true);e.setUint32(16,off,true);
+  return parts.concat(cd,[new Uint8Array(e.buffer)]);
+}
+const xesc=s=>{let o='';for(const ch of s){const c=ch.charCodeAt(0);o+=ch==='&'?'&amp;':ch==='<'?'&lt;':ch==='>'?'&gt;':ch==='"'?'&quot;':c<32?' ':ch}return o};
+const XH='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',RELNS='http://schemas.openxmlformats.org/package/2006/relationships',ODR='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+async function buildXlsx(L,src,title,prog){
+  const files=[],te=new TextEncoder(),put=(n,s)=>files.push({name:n,data:te.encode(s)});
+  const EMU=12700,MAXROW=400,px=pt=>Math.max(1,Math.floor(pt*96/72)),rowPt=pt=>Math.max(0.75,Math.floor(pt/0.75)*0.75);
+  const hasTitle=!!(title&&title.trim()),m=MARGIN,safeW=L.contentW/1.07,k=Math.min(1,safeW/L.contentW),half=rowPt(GAP*k/2);
+  const rowH=[],rowSt=[],breaks=[],info=[],labels={};
+  for(const page of L.pages){
+    const pi=[];
+    page.rows.forEach((row,r)=>{
+      if(r===0){rowH.push(half);rowSt.push(2)}else{rowH.push(half);rowSt.push(1);rowH.push(half);rowSt.push(0)}
+      const padK=row.padTop*k;if(padK>=0.75){rowH.push(rowPt(padK));rowSt.push(0)}
+      if(row.labelH>0){rowH.push(rowPt(row.labelH*k));rowSt.push(3);labels[rowH.length]=fitLabel(row.label,safeW)}
+      const hk=(row.slotH-row.padTop-row.labelH)*k,split=Math.max(1,Math.ceil(hk/MAXROW)),subH=rowPt(hk/split);
+      pi.push({start:rowH.length,split,subH});
+      for(let s=0;s<split;s++){rowH.push(subH);rowSt.push(0)}
+    });
+    rowH.push(half);rowSt.push(1);info.push(pi);breaks.push(rowH.length);
+  }
+  let drawing='',drels='',imgNo=0,shapeId=1,done=0;const failed=[],total=countOf(L);
+  /* posisi dalam area foto baris (pt, sebelum skala) -> jangkar sel */
+  const anchor=(row,start,split,subH,x,y,w,h)=>{
+    let dw=w*k,dh=h*k,off=(y-row.blockY)*k;const maxH=split*subH-1;
+    if(off+dh>maxH)off=Math.max(0,maxH-dh);
+    if(dh>maxH){dw=dw*maxH/dh;dh=maxH}
+    const sub=Math.min(split-1,Math.floor(off/subH));
+    return{from:'<xdr:from><xdr:col>0</xdr:col><xdr:colOff>'+Math.round((x-m)*k*EMU)+'</xdr:colOff><xdr:row>'+(start+sub)+'</xdr:row><xdr:rowOff>'+Math.round((off-sub*subH)*EMU)+'</xdr:rowOff></xdr:from>',cx:Math.round(dw*EMU),cy:Math.round(dh*EMU)};
+  };
+  for(let pi=0;pi<L.pages.length;pi++){
+    const page=L.pages[pi];
+    for(let r=0;r<page.rows.length;r++){
+      const {start,split,subH}=info[pi][r],row=page.rows[r];
+      for(const b of row.boxes){
+        const a=anchor(row,start,split,subH,b.x,b.y,b.w,b.h);shapeId++;
+        drawing+='<xdr:oneCellAnchor>'+a.from+'<xdr:ext cx="'+a.cx+'" cy="'+a.cy+'"/><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="'+shapeId+'" name="Kotak '+shapeId+'"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+a.cx+'" cy="'+a.cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln w="6350"><a:solidFill><a:srgbClr val="BFBFBF"/></a:solidFill></a:ln></xdr:spPr></xdr:sp><xdr:clientData/></xdr:oneCellAnchor>';
+      }
+      for(const cell of row.cells){
+        const img=await src.upright(cell.index,cell.rot);
+        if(!img)failed.push({row:start+1,t:'Foto '+(cell.index+1)+' gagal dibaca'});
+        else{
+          const a=anchor(row,start,split,subH,cell.x,cell.y,cell.w,cell.h),cx=a.cx,cy=a.cy;imgNo++;shapeId++;
+          files.push({name:'xl/media/image'+imgNo+'.jpeg',data:img.data});
+          drels+='<Relationship Id="rId'+imgNo+'" Type="'+ODR+'/image" Target="../media/image'+imgNo+'.jpeg"/>';
+          drawing+='<xdr:oneCellAnchor>'+a.from+'<xdr:ext cx="'+cx+'" cy="'+cy+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+shapeId+'" name="Foto '+(cell.index+1)+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId'+imgNo+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln><a:noFill/></a:ln></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
+        }
+        done++;if(prog)prog(done,total);
+      }
+    }
+  }
+  let sh=XH+'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+ODR+'"><sheetViews><sheetView workbookViewId="0" showGridLines="0" view="pageLayout"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="'+f4(px(safeW)/7)+'" customWidth="1"/></cols><sheetData>';
+  rowH.forEach((h,i)=>{
+    let cs=rowSt[i]?'<c r="A'+(i+1)+'" s="'+rowSt[i]+'"/>':'';
+    if(labels[i+1]!==undefined)cs='<c r="A'+(i+1)+'" s="3" t="inlineStr"><is><t>'+xesc(labels[i+1])+'</t></is></c>';
+    for(const f of failed)if(f.row===i+1)cs='<c r="A'+(i+1)+'" t="inlineStr"><is><t>'+xesc(f.t)+'</t></is></c>';
+    sh+='<row r="'+(i+1)+'" ht="'+f4(h)+'" customHeight="1"'+(cs?'>'+cs+'</row>':'/>');
+  });
+  sh+='</sheetData>';
+  const topIn=(m+(hasTitle?HEADER:0)-GAP*k/2)/72,mIn=m/72;
+  sh+='<pageMargins left="'+f4(mIn)+'" right="'+f4(mIn)+'" top="'+f4(topIn)+'" bottom="'+f4(mIn-0.06)+'" header="'+f4(hasTitle?mIn-0.05:0.2)+'" footer="0.2"/>';
+  sh+='<pageSetup paperSize="'+L.paper.code+'" orientation="portrait" scale="100" fitToWidth="0" fitToHeight="0"/>';
+  if(hasTitle)sh+='<headerFooter><oddHeader>'+xesc('&L&10'+title.trim().replace(/&/g,'&&')+'&R&9Hal. &P/&N')+'</oddHeader></headerFooter>';
+  if(breaks.length>1)sh+='<rowBreaks count="'+(breaks.length-1)+'" manualBreakCount="'+(breaks.length-1)+'">'+breaks.slice(0,-1).map(b=>'<brk id="'+b+'" max="16383" man="1"/>').join('')+'</rowBreaks>';
+  if(drawing)sh+='<drawing r:id="rId1"/>';
+  sh+='</worksheet>';
+  put('xl/worksheets/sheet1.xml',sh);
+  if(drawing){
+    put('xl/worksheets/_rels/sheet1.xml.rels',XH+'<Relationships xmlns="'+RELNS+'"><Relationship Id="rId1" Type="'+ODR+'/drawing" Target="../drawings/drawing1.xml"/></Relationships>');
+    put('xl/drawings/drawing1.xml',XH+'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="'+ODR+'">'+drawing+'</xdr:wsDr>');
+    put('xl/drawings/_rels/drawing1.xml.rels',XH+'<Relationships xmlns="'+RELNS+'">'+drels+'</Relationships>');
+  }
+  const CT='application/vnd.openxmlformats-officedocument.';
+  put('[Content_Types].xml',XH+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="'+CT+'spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="'+CT+'spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="'+CT+'spreadsheetml.styles+xml"/>'+(drawing?'<Override PartName="/xl/drawings/drawing1.xml" ContentType="'+CT+'drawing+xml"/>':'')+'</Types>');
+  put('_rels/.rels',XH+'<Relationships xmlns="'+RELNS+'"><Relationship Id="rId1" Type="'+ODR+'/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  put('xl/workbook.xml',XH+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+ODR+'"><sheets><sheet name="Kolase" sheetId="1" r:id="rId1"/></sheets></workbook>');
+  put('xl/_rels/workbook.xml.rels',XH+'<Relationships xmlns="'+RELNS+'"><Relationship Id="rId1" Type="'+ODR+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+ODR+'/styles" Target="styles.xml"/></Relationships>');
+  const bd=side=>'<border><left/><right/>'+(side==='top'?'<top style="dashed"><color rgb="FF8C8C8C"/></top><bottom/>':'<top/><bottom style="dashed"><color rgb="FF8C8C8C"/></bottom>')+'<diagonal/></border>';
+  put('xl/styles.xml',XH+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="9"/><name val="Arial"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>'+bd('bottom')+bd('top')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="bottom"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+  return zipStore(files);
+}
+return { layout: layout, buildPdf: buildPdf, buildXlsx: buildXlsx, PAPERS: PAPERS, jpegInfo: jpegInfo, cutLines: cutLines, fitLabel: fitLabel, MARGIN: MARGIN, MM: MM, LABEL_FONT: LABEL_FONT, CUT: CUT };
+})();
+var CF = { paper: 'A4', perRow: 4, title: '', names: [], photos: [], sel: -1, busy: false, nextId: 1, lastUrl: '', loaded: false, owner: '' };
+function cfDraftKey(){ return S.user ? S.user.username : ''; }
+function cfDb(){
+  return new Promise(function(res, rej){
+    if (!window.indexedDB) { rej(new Error('no idb')); return; }
+    var rq = indexedDB.open('r3_cetak_foto', 1);
+    rq.onupgradeneeded = function(){ rq.result.createObjectStore('draft'); };
+    rq.onsuccess = function(){ res(rq.result); }; rq.onerror = function(){ rej(rq.error); };
+  });
+}
+function cfIdb(mode, fn){
+  return cfDb().then(function(db){ return new Promise(function(res, rej){
+    var tx = db.transaction('draft', mode), st = tx.objectStore('draft'), out = fn(st);
+    tx.oncomplete = function(){ db.close(); res(out && out.result !== undefined ? out.result : undefined); };
+    tx.onerror = function(){ db.close(); rej(tx.error); };
+  }); });
+}
+var cfSaveT = 0;
+function cfSaveDraft(){
+  clearTimeout(cfSaveT);
+  var who = cfDraftKey(); if (!who) return;
+  cfSaveT = setTimeout(function(){
+    var d = { paper: CF.paper, perRow: CF.perRow, title: CF.title, names: CF.names.slice(),
+              photos: CF.photos.map(function(p){ return { file: p.file, name: p.file && p.file.name || '' }; }), at: Date.now() };
+    if (!d.photos.length && !d.title && !d.names.some(function(n){ return n; })) { cfClearDraft(who); return; }
+    cfIdb('readwrite', function(st){ return st.put(d, who); }).catch(function(){
+      // Tanpa IndexedDB: simpan pengaturan dan nama saja.
+      try { localStorage.setItem('r3_cetak_' + who, JSON.stringify({ paper: d.paper, perRow: d.perRow, title: d.title, names: d.names })); } catch(e) {}
+    });
+  }, 400);
+}
+function cfClearDraft(who){
+  who = who || cfDraftKey(); if (!who) return Promise.resolve();
+  clearTimeout(cfSaveT);
+  try { localStorage.removeItem('r3_cetak_' + who); } catch(e) {}
+  return cfIdb('readwrite', function(st){ return st.delete(who); }).catch(function(){});
+}
+function cfLoadDraft(){
+  var who = cfDraftKey();
+  if (CF.loaded && CF.owner === who) return Promise.resolve();
+  CF.photos = []; CF.names = []; CF.sel = -1; CF.title = ''; CF.loaded = true; CF.owner = who;
+  return cfIdb('readonly', function(st){ return st.get(who); }).then(function(d){
+    if (!d) { try { d = JSON.parse(localStorage.getItem('r3_cetak_' + who) || 'null'); } catch(e) {} }
+    if (!d) return;
+    if (KOL.PAPERS[d.paper]) CF.paper = d.paper;
+    if (d.perRow >= 1 && d.perRow <= 4) CF.perRow = d.perRow;
+    CF.title = d.title || ''; CF.names = (d.names || []).slice();
+    var files = (d.photos || []).map(function(x){ return x.file; }).filter(Boolean);
+    if (files.length) return cfAddFiles(files, true).then(function(){ cfMsg('Draf terakhir dipulihkan: ' + files.length + ' foto.'); });
+  }).catch(function(){});
+}
+function cfDecode(file){
+  return new Promise(function(res){
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function(){ res({ img: img, url: url }); };
+    img.onerror = function(){ URL.revokeObjectURL(url); res(null); };
+    img.src = url;
+  });
+}
+function cfAddFiles(list, quiet){
+  var arr = Array.prototype.slice.call(list); if (!arr.length) return Promise.resolve();
+  CF.busy = true; cfButtons(); var bad = 0, i = 0;
+  function next(){
+    if (i >= arr.length) {
+      CF.busy = false;
+      if (!quiet || bad) cfMsg(bad ? bad + ' foto tidak bisa dibaca browser ini (misalnya format HEIC). Foto itu tampil sebagai kotak abu-abu.' : '');
+      cfRenderThumbs(); cfChanged(); return Promise.resolve();
+    }
+    var f = arr[i++]; cfMsg('Membaca foto ' + i + ' dari ' + arr.length + '…');
+    return cfDecode(f).then(function(d){
+      var p = { id: CF.nextId++, file: f, ok: false, w: 0, h: 0, thumb: null, src: '' };
+      if (d) {
+        var iw = d.img.naturalWidth, ih = d.img.naturalHeight, s = Math.min(1, 320 / Math.max(iw, ih));
+        var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(iw * s)); cv.height = Math.max(1, Math.round(ih * s));
+        var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(d.img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(d.url);
+        p.ok = true; p.w = iw; p.h = ih; p.thumb = cv; p.src = cv.toDataURL('image/jpeg', 0.7);
+      } else bad++;
+      CF.photos.push(p);
+      return next();
+    });
+  }
+  return next();
+}
+function cfMsg(t){ $('cfMsg').textContent = t || ''; }
+function cfSegSync(){
+  Array.prototype.forEach.call($('cfPaper').querySelectorAll('button'), function(b){ b.classList.toggle('on', b.dataset.v === CF.paper); });
+  Array.prototype.forEach.call($('cfPer').querySelectorAll('button'), function(b){ b.classList.toggle('on', +b.dataset.v === CF.perRow); });
+}
+$('cfPaper').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; CF.paper = b.dataset.v; cfSegSync(); cfChanged(); });
+$('cfPer').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; CF.perRow = +b.dataset.v; cfSegSync(); cfChanged(); });
+$('cfTitle').addEventListener('input', function(){ CF.title = this.value; cfChanged(); });
+$('cfFile').addEventListener('change', function(e){ var fs = e.target.files; cfAddFiles(fs).then(function(){ e.target.value = ''; }); });
+$('cfClear').addEventListener('click', function(){
+  if (!CF.photos.length) return;
+  askYesNo({ title: 'Hapus semua foto?', text: CF.photos.length + ' foto dan nama barisnya dihapus dari halaman ini. Foto di galeri HP tidak terhapus.', yes: 'Ya, hapus', no: 'Tidak', danger: true }).then(function(ok){
+    if (!ok) return; CF.photos = []; CF.sel = -1; CF.names = []; cfRenderThumbs(); cfChanged();
+  });
+});
+function cfRenderThumbs(){
+  var box = $('cfThumbs'); box.innerHTML = '';
+  CF.photos.forEach(function(p, i){
+    var b = el('button', {type: 'button', class: i === CF.sel ? 'on' : '', 'aria-label': 'Foto ' + (i + 1), 'data-i': String(i)},
+      [p.ok ? el('img', {alt: '', src: p.src}) : el('i', {text: 'Tidak bisa dibaca'}), el('span', {text: String(i + 1)})]);
+    box.appendChild(b);
+  });
+  $('cfCount').textContent = CF.photos.length ? CF.photos.length + ' foto dipilih. Ketuk foto untuk menggeser atau menghapus.' : 'Belum ada foto. Bisa pilih banyak foto sekaligus.';
+  $('cfSel').classList.toggle('hidden', CF.sel < 0);
+}
+$('cfThumbs').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; var i = +b.dataset.i; CF.sel = CF.sel === i ? -1 : i; cfRenderThumbs(); });
+function cfMove(d){ var j = CF.sel + d; if (CF.sel < 0 || j < 0 || j >= CF.photos.length) return; var t = CF.photos[CF.sel]; CF.photos[CF.sel] = CF.photos[j]; CF.photos[j] = t; CF.sel = j; cfRenderThumbs(); cfChanged(); }
+$('cfLeft').addEventListener('click', function(){ cfMove(-1); });
+$('cfRight').addEventListener('click', function(){ cfMove(1); });
+$('cfDel').addEventListener('click', function(){ if (CF.sel < 0) return; CF.photos.splice(CF.sel, 1); CF.sel = -1; cfRenderThumbs(); cfChanged(); });
+function cfAspects(){ return CF.photos.map(function(p){ return p.ok && p.w && p.h ? p.w / p.h : 0; }); }
+function cfLayout(){ return KOL.layout(KOL.PAPERS[CF.paper], CF.perRow, cfAspects(), !!CF.title.trim(), CF.names); }
+function cfRows(){ return Math.ceil(CF.photos.length / CF.perRow); }
+function cfEmptyRows(){ var out = []; for (var r = 0; r < cfRows(); r++) if (!(CF.names[r] || '').trim()) out.push(r + 1); return out; }
+var cfNamesKey = '';
+function cfRenderNames(){
+  var rows = cfRows(), key = rows + '|' + CF.photos.length + '|' + CF.perRow;
+  if (key === cfNamesKey) { cfNamesStatus(); return; }
+  cfNamesKey = key;
+  var box = $('cfNames'); box.innerHTML = '';
+  if (!rows) { box.appendChild(el('p', {class: 'hint', text: 'Pilih foto dulu, lalu isian nama baris muncul di sini.'})); cfNamesStatus(); return; }
+  for (var r = 0; r < rows; r++) (function(r){
+    var a = r * CF.perRow + 1, b = Math.min(CF.photos.length, (r + 1) * CF.perRow);
+    var inp = el('input', {type: 'text', maxlength: '120', placeholder: 'Wajib diisi, misalnya nama outlet', value: CF.names[r] || '', 'data-r': String(r)});
+    inp.addEventListener('input', function(){ CF.names[r] = inp.value; cfNamesStatus(); cfButtons(); cfSaveDraft(); clearTimeout(cfPrevT); cfPrevT = setTimeout(cfPreview, 150); });
+    box.appendChild(el('label', {class: 'cf-nm'}, ['Baris ' + (r + 1) + ' (foto ' + (a === b ? a : a + '-' + b) + ')', inp]));
+  })(r);
+  cfNamesStatus();
+}
+function cfNamesStatus(){
+  var st = $('cfNmStat'), e = cfEmptyRows();
+  Array.prototype.forEach.call($('cfNames').querySelectorAll('input'), function(inp){ inp.classList.toggle('empty', !(CF.names[+inp.dataset.r] || '').trim()); });
+  if (!CF.photos.length) { st.textContent = ''; st.className = 'cf-nmstat'; return; }
+  if (e.length) { st.className = 'cf-nmstat bad'; st.textContent = 'Nama belum diisi: baris ' + e.join(', ') + '. PDF dan Excel belum bisa disimpan.'; }
+  else { st.className = 'cf-nmstat ok'; st.textContent = 'Semua baris sudah diberi nama. Siap disimpan.'; }
+}
+var cfPrevT = 0;
+function cfChanged(){
+  cfSaveDraft(); $('cfOpen').classList.add('hidden');
+  cfRenderNames(); cfInfo(); cfButtons();
+  clearTimeout(cfPrevT); cfPrevT = setTimeout(cfPreview, 60);
+}
+function cfInfo(){
+  if (!CF.photos.length) { $('cfInfo').textContent = 'Pilih foto dulu untuk melihat jumlah halaman.'; return; }
+  var L = cfLayout(), nr = L.pages.reduce(function(a, p){ return a + p.cells.filter(function(c){ return c.rot; }).length; }, 0);
+  $('cfInfo').textContent = CF.photos.length + ' foto, ' + L.perRow + ' per baris = ' + L.totalRows + ' baris. Satu halaman ' + L.paper.name + ' muat 2 baris (' + (2 * L.perRow) + ' foto), jadi ' + L.pages.length + ' halaman.' + (nr ? ' ' + nr + ' foto diputar agar lebih besar.' : '');
+}
+function cfPreview(){
+  var box = $('cfPages'); box.innerHTML = ''; if (!CF.photos.length || S.view !== 'cetak') return;
+  var L = cfLayout(), MM = KOL.MM, M = KOL.MARGIN, dpr = Math.min(2, window.devicePixelRatio || 1), cssW = Math.min(440, box.clientWidth || 440), s = cssW / L.paper.w * dpr;
+  L.pages.forEach(function(page, pi){
+    var cv = document.createElement('canvas'); cv.width = Math.round(L.paper.w * s); cv.height = Math.round(L.paper.h * s);
+    var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = '#bfbfbf'; g.lineWidth = Math.max(1, 0.5 * s);
+    page.boxes.forEach(function(b){ g.strokeRect(b.x * s, b.y * s, b.w * s, b.h * s); });
+    page.cells.forEach(function(c){
+      var p = CF.photos[c.index];
+      if (p.ok && c.rot) { g.save(); g.translate((c.x + c.w) * s, c.y * s); g.rotate(Math.PI / 2); g.drawImage(p.thumb, 0, 0, c.h * s, c.w * s); g.restore(); }
+      else if (p.ok) g.drawImage(p.thumb, c.x * s, c.y * s, c.w * s, c.h * s);
+      else { g.fillStyle = '#e6e6e6'; g.fillRect(c.x * s, c.y * s, c.w * s, c.h * s); g.fillStyle = '#4d4d4d'; g.font = (8 * s) + 'px sans-serif'; g.fillText('Foto ' + (c.index + 1) + ' gagal dibaca', (c.x + 4) * s, (c.y + c.h / 2) * s); }
+    });
+    g.fillStyle = '#000'; g.font = 'bold ' + (KOL.LABEL_FONT * s) + 'px Helvetica,Arial,sans-serif'; g.textAlign = 'center';
+    page.rows.forEach(function(row){ if (row.labelH > 0) g.fillText(KOL.fitLabel(row.label, L.contentW), (M + L.contentW / 2) * s, (row.blockY - 1.6 * MM) * s); });
+    g.textAlign = 'left'; g.strokeStyle = '#8c8c8c'; g.lineWidth = Math.max(1, 0.6 * s); g.setLineDash([3 * s, 2 * s]);
+    KOL.cutLines(page).forEach(function(y){ g.beginPath(); g.moveTo(KOL.CUT * s, y * s); g.lineTo((L.paper.w - KOL.CUT) * s, y * s); g.stroke(); });
+    g.setLineDash([]);
+    if (CF.title.trim()) {
+      g.fillStyle = '#000'; g.font = (10 * s) + 'px Helvetica,Arial,sans-serif'; g.fillText(CF.title.trim(), M * s, (M + 10) * s);
+      var hal = 'Hal. ' + (pi + 1) + '/' + L.pages.length; g.fillStyle = '#595959'; g.font = (9 * s) + 'px Helvetica,Arial,sans-serif'; g.textAlign = 'right'; g.fillText(hal, (L.paper.w - M) * s, (M + 10) * s); g.textAlign = 'left';
+    }
+    cv.setAttribute('aria-label', 'Pratinjau halaman ' + (pi + 1)); box.appendChild(cv);
+    box.appendChild(el('small', {text: 'Halaman ' + (pi + 1) + ' dari ' + L.pages.length + '. Garis putus-putus = garis potong.'}));
+  });
+}
+function cfButtons(){ var off = CF.busy || !CF.photos.length || cfEmptyRows().length > 0; $('cfPdf').disabled = off; $('cfXlsx').disabled = off; }
+function cfProg(done, total){ var b = $('cfProg'); b.classList.toggle('hidden', !(total > 0 && done < total)); b.firstChild.style.width = (total ? done / total * 100 : 0) + '%'; cfMsg('Memproses foto ' + done + ' dari ' + total + '…'); }
+var CF_MAXPX = 16700000;
+function cfReencode(p, rot){
+  return cfDecode(p.file).then(function(d){
+    if (!d) return null;
+    try {
+      var iw = d.img.naturalWidth, ih = d.img.naturalHeight, k = Math.min(1, Math.sqrt(CF_MAXPX / (iw * ih))), ow = Math.max(1, Math.round(iw * k)), oh = Math.max(1, Math.round(ih * k));
+      var cv = document.createElement('canvas'); cv.width = rot ? oh : ow; cv.height = rot ? ow : oh;
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = 'high';
+      if (rot) { g.translate(oh, 0); g.rotate(Math.PI / 2); }
+      g.drawImage(d.img, 0, 0, ow, oh);
+      return new Promise(function(r){ cv.toBlob(r, 'image/jpeg', 0.95); }).then(function(blob){
+        var W = cv.width, H = cv.height; cv.width = cv.height = 0; URL.revokeObjectURL(d.url);
+        if (!blob) return null;
+        return blob.arrayBuffer().then(function(ab){ return { data: new Uint8Array(ab), width: W, height: H, components: 3, adobe: false, orientation: 1 }; });
+      });
+    } catch (e) { URL.revokeObjectURL(d.url); return null; }
+  });
+}
+function cfRaw(p){ return p.file.arrayBuffer().then(function(ab){ return KOL.jpegInfo(new Uint8Array(ab)); }).catch(function(){ return null; }); }
+var CF_SRC = {
+  original: function(i){ var p = CF.photos[i]; if (!p || !p.ok) return Promise.resolve(null); return cfRaw(p).then(function(j){ return j || cfReencode(p); }); },
+  upright: function(i, rot){ var p = CF.photos[i]; if (!p || !p.ok) return Promise.resolve(null);
+    if (!rot) return cfRaw(p).then(function(j){ return j && j.orientation === 1 && j.components !== 4 ? j : cfReencode(p, false); });
+    return cfReencode(p, rot); }
+};
+function cfStamp(){ var d = new Date(); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()); }
+function cfExport(kind){
+  if (cfEmptyRows().length) { cfNamesStatus(); return; }
+  if (CF.busy || !CF.photos.length) return;
+  CF.busy = true; cfButtons(); $('cfOpen').classList.add('hidden');
+  var L = cfLayout();
+  Promise.resolve((kind === 'pdf' ? KOL.buildPdf : KOL.buildXlsx)(L, CF_SRC, CF.title, cfProg)).then(function(parts){
+    var blob = new Blob(parts, { type: kind === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var name = 'CetakFoto_' + L.paper.name + '_' + L.perRow + 'perBaris_' + cfStamp() + (kind === 'pdf' ? '.pdf' : '.xlsx');
+    $('cfProg').classList.add('hidden');
+    if (CF.lastUrl) URL.revokeObjectURL(CF.lastUrl);
+    CF.lastUrl = URL.createObjectURL(blob);
+    var a = document.createElement('a'); a.href = CF.lastUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    cfMsg((kind === 'pdf' ? 'PDF' : 'File Excel') + ' diunduh: ' + name + '. Draf di browser ini sudah dihapus.');
+    $('cfOpen').classList.toggle('hidden', kind !== 'pdf');
+    toast((kind === 'pdf' ? 'PDF' : 'Excel') + ' diunduh.');
+    return cfClearDraft();
+  }).catch(function(e){
+    $('cfProg').classList.add('hidden');
+    cfMsg('Belum tersimpan. ' + (e && e.message ? 'Keterangan: ' + e.message : 'Coba lagi.'));
+  }).then(function(){ CF.busy = false; cfButtons(); });
+}
+$('cfPdf').addEventListener('click', function(){ cfExport('pdf'); });
+$('cfXlsx').addEventListener('click', function(){ cfExport('xlsx'); });
+$('cfOpen').addEventListener('click', function(){ if (!CF.lastUrl) return; var w = window.open(CF.lastUrl, '_blank'); if (!w) cfMsg('Browser menahan jendela baru. Buka PDF dari folder Unduhan lalu cetak dengan skala 100%.'); });
+window.addEventListener('resize', function(){ if (S.view === 'cetak') { clearTimeout(cfPrevT); cfPrevT = setTimeout(cfPreview, 150); } });
+function openCetak(){
+  cfLoadDraft().then(function(){ $('cfTitle').value = CF.title; cfSegSync(); cfNamesKey = ''; cfRenderThumbs(); cfRenderNames(); cfInfo(); cfButtons(); cfPreview(); });
+}
+/* Keluar: hapus draf akun ini dan isi halaman. */
+function cfLogout(){
+  var who = cfDraftKey();
+  var p = who ? cfClearDraft(who) : Promise.resolve();
+  CF.photos = []; CF.names = []; CF.sel = -1; CF.title = ''; CF.loaded = false; CF.owner = ''; cfNamesKey = '';
+  try { $('cfPages').innerHTML = ''; $('cfThumbs').innerHTML = ''; $('cfNames').innerHTML = ''; $('cfTitle').value = ''; cfMsg(''); } catch(e) {}
+  return p;
+}
 
 /* ================= ROLE GOD (khusus AMM.Jogja) =================
    Log in History, Register Akun, Kendali GOD (pengumuman, lihat sebagai area, event batal, data master, cadangan).
@@ -5939,7 +6497,7 @@ function renderTopBars(){
   var p = S.pengumuman, x = ''; try { x = sessionStorage.getItem('r3_ann_x') || ''; } catch(e) {}
   var show = !!(u && p && p.text && x !== p.id);
   $('annBar').classList.toggle('hidden', !show);
-  if (show) $('annTxt').textContent = p.text + (p.oleh ? '\n— ' + p.oleh : '');
+  if (show) $('annTxt').textContent = p.text;
 }
 $('annX').addEventListener('click', function(){ try { if (S.pengumuman) sessionStorage.setItem('r3_ann_x', S.pengumuman.id); } catch(e) {} renderTopBars(); });
 /* Tanda online: setiap 2 menit selama web terbuka di layar. */
